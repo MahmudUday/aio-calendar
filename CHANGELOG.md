@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — Installable APK
+- Release APK is now signed with the Android build's automatically generated debug key.
+- No user-managed keystore or GitHub signing secrets are required.
+
 ## 1.0.0 — Initial release
 - Premium Liquid Glass-inspired dark and light interface.
 - English month calendar with selectable dates and event markers.
