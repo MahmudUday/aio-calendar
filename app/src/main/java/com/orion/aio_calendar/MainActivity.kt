@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -372,7 +373,15 @@ private fun AioApp() {
             Spacer(Modifier.height(12.dp))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsSection("Appearance & interaction", Icons.Default.Palette) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Dark glass theme", fontWeight = FontWeight.SemiBold, color = fg); Text("Graphite, silver and soft lavender accents", color = Muted, fontSize = 10.sp) }; Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
+                    Text("Choose your preferred appearance", color = Muted, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Button(onClick = { dark = true; prefs.edit().putBoolean("dark", true).apply() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = if (dark) Mint else card, contentColor = if (dark) Ink else fg), border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Mint else Muted.copy(alpha = .35f))) {
+                            Icon(Icons.Default.DarkMode, null); Spacer(Modifier.width(5.dp)); Text("Dark mode")
+                        }
+                        Button(onClick = { dark = false; prefs.edit().putBoolean("dark", false).apply() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = if (!dark) Mint else card, contentColor = if (!dark) Ink else fg), border = androidx.compose.foundation.BorderStroke(1.dp, if (!dark) Mint else Muted.copy(alpha = .35f))) {
+                            Icon(Icons.Default.LightMode, null); Spacer(Modifier.width(5.dp)); Text("Light mode")
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Compact calendar", fontWeight = FontWeight.SemiBold, color = fg); Text("Reduce spacing in date cells", color = Muted, fontSize = 10.sp) }; Switch(compactCalendar, { compactCalendar = it; prefs.edit().putBoolean("compact_calendar", it).apply() }) }
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Touch haptics", fontWeight = FontWeight.SemiBold, color = fg); Text("Subtle feedback on date selection", color = Muted, fontSize = 10.sp) }; Switch(haptics, { haptics = it; prefs.edit().putBoolean("haptics", it).apply() }) }
                 }
@@ -525,9 +534,10 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                     Text("SELECTED DATE", color = Muted, fontSize = 9.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
                     Text(selected.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)), color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla, hijriOffset) }, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Gregorian · " + selected.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), color = Muted, fontSize = 10.sp)
+                    Text(when (page) { 0 -> "বাংলা · " + banglaDate(selected); 1 -> "English · " + selected.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)); else -> "English · " + selected.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)) }, color = Muted, fontSize = 10.sp)
+                    Text(when (page) { 0 -> "Hijri · " + hijriDate(selected, hijriBangla, hijriOffset); 1 -> "Hijri · " + hijriDate(selected, hijriBangla, hijriOffset); else -> "বাংলা · " + banglaDate(selected) }, color = Muted, fontSize = 10.sp)
                 }
-                Box(Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Mint.copy(alpha = .95f), Violet.copy(alpha = .85f)))), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(62.dp).shadow(12.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Mint.copy(alpha = .98f), Violet.copy(alpha = .88f)))), contentAlignment = Alignment.Center) {
                     Text(if (page == 1) banglaDay(selected) else if (page == 2) HijrahDate.from(selected.plusDays(hijriOffset.toLong())).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString() else selected.dayOfMonth.toString(), color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Black)
                 }
             }
@@ -562,7 +572,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
             for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
                 for (col in 0..6) {
                     val day = week * 7 + col - first + 1
-                    Box(Modifier.weight(1f).aspectRatio(if (compact) 1.04f else .88f).padding(2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).aspectRatio(if (compact) .96f else .76f).padding(2.dp), contentAlignment = Alignment.Center) {
                         if (day in 1..displayedDays) {
                             val date = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())).minusDays(hijriOffset.toLong()); bnPage -> displayedStart.plusDays((day - 1).toLong()); else -> month.atDay(day) }
                             val chosen = selected == date
@@ -571,10 +581,14 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                             val holiday = holidays.firstOrNull { it.date == date }
                             val dayScale by animateFloatAsState(if (chosen) 1.035f else 1f, spring(dampingRatio = .62f, stiffness = 520f), label = "selected-day-scale")
                             val dayNumber = when { bnPage -> banglaDay(date); hijriPage -> HijrahDate.from(date.plusDays(hijriOffset.toLong())).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString(); else -> day.toString() }
-                            val secondaryNumber = when { bnPage -> date.dayOfMonth.toString(); hijriPage -> date.dayOfMonth.toString(); else -> banglaDay(date) }
+                            val secondaryLines = when {
+                                bnPage -> listOf("E " + date.dayOfMonth, "H " + hijriDayNumber(date, hijriOffset, hijriBangla))
+                                hijriPage -> listOf("E " + date.dayOfMonth, "B " + banglaDay(date))
+                                else -> listOf("B " + banglaDay(date), "H " + hijriDayNumber(date, hijriOffset, hijriBangla))
+                            }
                             val tileFill = when { chosen -> Brush.linearGradient(listOf(Mint, Color(0xFFA9B4D8))); holiday != null -> Brush.linearGradient(listOf(Color(0x24FF9B91), Color(0x12FF9B91))); today -> Brush.linearGradient(listOf(Color(0x32C8C1FF), Color(0x18A9B4D8))); else -> Brush.linearGradient(listOf(Color(0x13FFFFFF), Color(0x08FFFFFF))) }
                             Column(
-                                Modifier.fillMaxSize().scale(dayScale).clip(RoundedCornerShape(13.dp))
+                                Modifier.fillMaxSize().scale(dayScale).shadow(if (chosen) 9.dp else 2.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp))
                                     .background(tileFill)
                                     .border(if (chosen || today) 1.dp else .5.dp, if (chosen) Color.White.copy(alpha = .75f) else if (today) Mint.copy(alpha = .85f) else Color.White.copy(alpha = .07f), RoundedCornerShape(13.dp))
                                     .clickable { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(date) }
@@ -583,7 +597,9 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(dayNumber, color = if (chosen) Ink else fg, fontWeight = if (chosen || today) FontWeight.ExtraBold else FontWeight.Medium, fontSize = if (compact) 13.sp else 14.sp, lineHeight = 16.sp)
-                                Text(secondaryNumber, color = if (chosen) Ink.copy(alpha = .68f) else Muted, fontSize = 8.sp, lineHeight = 10.sp)
+                                secondaryLines.forEach { line ->
+                                    Text(line, color = if (chosen) Ink.copy(alpha = .72f) else Muted, fontSize = 7.sp, lineHeight = 8.sp, maxLines = 1)
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (marked) Box(Modifier.size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
                                     if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else Color(0xFFFF8A80), CircleShape))
@@ -674,18 +690,22 @@ private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolea
 
 @Composable
 private fun SettingsSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(19.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().shadow(7.dp, RoundedCornerShape(19.dp)).clip(RoundedCornerShape(19.dp)).background(Color(0x18FFFFFF)).border(1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = Mint, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(title, fontWeight = FontWeight.Bold, color = Mint) }
         content()
     }
 }
 @Composable private fun GlassCard(color: Color, page: Int, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(color.copy(alpha = .98f), color))).border(1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(24.dp)).padding(16.dp).animateContentSize(), content = content)
+    Column(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(color.copy(alpha = .99f), color))).border(1.dp, Color.White.copy(alpha = .17f), RoundedCornerShape(24.dp)).padding(16.dp).animateContentSize(), content = content)
 }
 @Composable private fun DateTile(label: String, value: String, color: Color, fg: Color, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(17.dp)).background(color).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(17.dp)).padding(10.dp)) { Text(label, color = Muted, fontSize = 9.sp); Text(value, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 private fun bn(value: Int) = value.toString().map { "০১২৩৪৫৬৭৮৯"[it.digitToInt()] }.joinToString("")
+private fun hijriDayNumber(date: LocalDate, adjustment: Int, bangla: Boolean): String {
+    val day = HijrahDate.from(date.plusDays(adjustment.toLong())).get(java.time.temporal.ChronoField.DAY_OF_MONTH)
+    return if (bangla) bn(day) else day.toString()
+}
 private val banglaMonthNames = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
 private fun banglaYearStart(date: LocalDate): LocalDate =
     if (date >= LocalDate.of(date.year, 4, 14)) LocalDate.of(date.year, 4, 14) else LocalDate.of(date.year - 1, 4, 14)
