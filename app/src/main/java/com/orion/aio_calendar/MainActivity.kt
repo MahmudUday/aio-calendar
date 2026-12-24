@@ -249,7 +249,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                             val date = month.atDay(day); val chosen = selected == date
                             val marked = events.any { it.date == date.toString() }
                             Column(Modifier.fillMaxSize().clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(date) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text(when { bnPage -> banglaDay(date); arPage -> arabicDigits(HijrahDate.from(date).dayOfMonth); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
+                                Text(when { bnPage -> banglaDay(date); arPage -> arabicDigits(HijrahDate.from(date).get(java.time.temporal.ChronoField.DAY_OF_MONTH)); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
                                 if (marked) Box(Modifier.padding(top = 2.dp).size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
                             }
                         }
