@@ -202,15 +202,15 @@ private fun AioApp() {
                     downloadUrl = result?.second
                     updateStatus = when {
                         result == null -> "Update check unavailable. This repository is private; GitHub does not expose release metadata to the app without authentication. Open Releases while signed in, or make release metadata public to enable automatic checks."
-                        result.first == "v1.1.0" -> "You are using the latest release."
+                        result.first.removePrefix("v") == BuildConfig.VERSION_NAME -> "You are using the latest release."
                         else -> "A new version is available."
                     }
                 }
             }, modifier = Modifier.fillMaxWidth(), enabled = !updateBusy) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Check for updates") }
-            if (downloadUrl != null && latestVersion != "v1.1.0") OutlinedButton(onClick = { downloadUrl?.let { startApkDownload(context, it) } }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Text(" Download update") }
+            if (downloadUrl != null && latestVersion?.removePrefix("v") != BuildConfig.VERSION_NAME) OutlinedButton(onClick = { downloadUrl?.let { startApkDownload(context, it) } }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Text(" Download update") }
             OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MahmudUday/aio-calendar/releases"))) }, modifier = Modifier.fillMaxWidth()) { Text("Open GitHub Releases") }
             Divider()
-            Text("AIO CALENDAR · v1.1.0", fontWeight = FontWeight.Bold)
+            Text("AIO CALENDAR · v" + BuildConfig.VERSION_NAME, fontWeight = FontWeight.Bold)
             Text("English · Bangla · Arabic · Ramadan · Local events · Offline access", color = Muted, fontSize = 11.sp)
             Text("Personal events stay on this device. No account or cloud sync.", color = Muted, fontSize = 11.sp)
             Text("Bangla and Hijri dates are calendar estimates; verify religious dates locally.", color = Muted, fontSize = 11.sp)
