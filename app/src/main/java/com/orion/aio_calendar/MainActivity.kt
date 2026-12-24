@@ -297,9 +297,9 @@ private fun AioApp() {
             }
         }
     }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; showAdd = true }) { Text("Add event") } })
-    MaterialTheme(colorScheme = darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF182333))) {
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF182333)) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
     if (showSettings) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101A28), Ink, Color(0xFF171321)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF101A28), Ink, Color(0xFF171321)) else listOf(Color(0xFFE5F0F1), Color(0xFFF8F9FC), Color(0xFFEDEBFA)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("PERSONALISE YOUR SPACE", color = Mint, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
