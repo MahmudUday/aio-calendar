@@ -37,16 +37,16 @@ jobs:
           test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK_PATH"
           mkdir -p release
-          cp "$APK_PATH" "release/AIO-CALENDAR-v1.0.1.apk"
+          cp "$APK_PATH" "release/AIO-CALENDAR-v1.1.0.apk"
           ls -lh release/
       - name: Publish or update GitHub Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1
+          tag_name: v1.1.0
           target_commitish: main
-          name: AIO CALENDAR v1.0.1
-          files: release/AIO-CALENDAR-v1.0.1.apk
+          name: AIO CALENDAR v1.1.0
+          files: release/AIO-CALENDAR-v1.1.0.apk
           fail_on_unmatched_files: true
           overwrite_files: true
           generate_release_notes: true
