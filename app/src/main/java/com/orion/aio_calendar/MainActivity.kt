@@ -2,6 +2,9 @@ package com.orion.aio_calendar
 
 import android.Manifest
 import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.provider.Settings
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -16,10 +19,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,6 +75,7 @@ private val Mint = Color(0xFF91E8D3)
 private val Violet = Color(0xFFB8A5FF)
 private val Muted = Color(0xFF98A5B6)
 private const val RELEASE_API = "https://api.github.com/repos/MahmudUday/aio-calendar/releases/latest"
+private data class AppRelease(val version: String, val tag: String, val notes: String, val apkUrl: String)
 
 class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -85,6 +95,11 @@ private fun AioApp() {
     val scope = rememberCoroutineScope()
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications", true)) }
+    var autoUpdate by remember { mutableStateOf(prefs.getBoolean("auto_update", true)) }
+    var haptics by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
+    var compactCalendar by remember { mutableStateOf(prefs.getBoolean("compact_calendar", false)) }
+    var hijriLanguage by remember { mutableStateOf(prefs.getString("hijri_language", "English") ?: "English") }
+    var weekStart by remember { mutableStateOf(prefs.getString("week_start", "Sunday") ?: "Sunday") }
     var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
@@ -116,11 +131,22 @@ private fun AioApp() {
     var sync by remember { mutableStateOf(prefs.getString("sync", "Offline-ready") ?: "Offline-ready") }
     var prayer by remember { mutableStateOf(prefs.getString("prayer", "Refresh for prayer times") ?: "") }
     var holidays by remember { mutableStateOf(prefs.getString("holidays", "Holiday data not refreshed") ?: "") }
-    var updateStatus by remember { mutableStateOf("Tap Check for updates to look for a new release.") }
-    var latestVersion by remember { mutableStateOf<String?>(null) }
-    var downloadUrl by remember { mutableStateOf<String?>(null) }
+    var updateStatus by remember { mutableStateOf("Ready to check for a new version.") }
+    var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
     var updateBusy by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        if (autoUpdate) {
+            updateBusy = true
+            val release = checkLatestRelease()
+            updateBusy = false
+            latestRelease = release
+            if (release != null && compareVersions(release.version, BuildConfig.VERSION_NAME) > 0) {
+                updateStatus = "A new version is ready to install."
+                showUpdateDialog = true
+            } else if (release != null) updateStatus = "You are using the latest version."
+            else updateStatus = "Could not reach the public update feed. Check your internet connection."
+        }
         if (sync == "Offline-ready") {
             val data = refreshOnline()
             prayer = data.first; holidays = data.second
@@ -154,11 +180,23 @@ private fun AioApp() {
             }
         }
     }
-    if (showWelcome) AlertDialog(
+    if (showUpdateDialog && latestRelease != null) AlertDialog(
+        onDismissRequest = { showUpdateDialog = false },
+        icon = { Icon(Icons.Default.SystemUpdate, null, tint = Mint, modifier = Modifier.size(34.dp)) },
+        title = { Text("AIO Calendar update available", fontWeight = FontWeight.Black) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Version " + latestRelease!!.version + " is ready.")
+            if (latestRelease!!.notes.isNotBlank()) Text(latestRelease!!.notes.take(700), color = Muted, fontSize = 12.sp)
+            Text("Your personal events stay on this device.", color = Muted, fontSize = 11.sp)
+        } },
+        confirmButton = { Button(onClick = { showUpdateDialog = false; startApkDownload(context, latestRelease!!.apkUrl) }) { Icon(Icons.Default.Download, null); Text(" Download & install") } },
+        dismissButton = { TextButton(onClick = { showUpdateDialog = false }) { Text("Later") } }
+    )
+    if ( (showWelcome) AlertDialog(
         onDismissRequest = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply() },
         icon = { Icon(Icons.Default.CalendarMonth, null, tint = Mint, modifier = Modifier.size(38.dp)) },
         title = { Text("Welcome to AIO Calendar", fontWeight = FontWeight.Black) },
-        text = { Text("Four calendars. One beautiful space. English, Bangla, Arabic and Ramadan — with your personal events saved privately on this device.") },
+        text = { Text("Four calendars. One beautiful space. English, Bangla, Hijri and Ramadan — with your personal events saved privately on this device.") },
         confirmButton = { Button(onClick = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply() }) { Text("Let's begin") } }
     )
     if (showAdd) AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Add event · " + selected.toString()) }, text = {
@@ -219,10 +257,10 @@ private fun AioApp() {
 }
 
 @Composable
-private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color) {
+private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color, hijriBangla: Boolean, weekStart: String, compact: Boolean, haptics: Boolean) {
     val bnPage = page == 1
-    val arPage = page == 2
-    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(month.atDay(1)) }
+    val hijriPage = page == 2
+    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(month.atDay(1), hijriBangla) }
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
             Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -268,7 +306,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
 }
 
 @Composable
-private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate) {
+private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate, hijriBangla: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard(card, 3) {
             Text("رمضان كريم", color = Mint, fontSize = 26.sp, fontWeight = FontWeight.Black)
@@ -354,7 +392,7 @@ private fun notifySaved(context: Context, title: String) {
     val n = NotificationCompat.Builder(context, "aio_events").setSmallIcon(R.drawable.ic_calendar_mark).setContentTitle("AIO Calendar").setContentText("Event saved: " + title).setAutoCancel(true).build()
     NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
 }
-private suspend fun checkLatestRelease(): Pair<String, String>? = withContext(Dispatchers.IO) {
+private suspend fun checkLatestRelease(): AppRelease? = withContext(Dispatchers.IO) {
     try {
         val request = Request.Builder().url(RELEASE_API).header("Accept", "application/vnd.github+json").build()
         OkHttpClient().newCall(request).execute().use { response ->
@@ -366,7 +404,10 @@ private suspend fun checkLatestRelease(): Pair<String, String>? = withContext(Di
                 val asset = assets.getJSONObject(i)
                 if (asset.optString("name").endsWith(".apk")) { apk = asset.optString("browser_download_url"); break }
             }
-            if (apk.isNullOrBlank()) null else Pair(json.optString("tag_name"), apk!!)
+            if (apk.isNullOrBlank()) null else {
+                val tag = json.optString("tag_name")
+                AppRelease(tag.removePrefix("v"), tag, json.optString("body"), apk!!)
+            }
         }
     } catch (_: Exception) { null }
 }
