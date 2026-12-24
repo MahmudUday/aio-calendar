@@ -6,8 +6,15 @@ plugins {
 android {
     namespace = "com.orion.aio_calendar"
     compileSdk = 35
-    defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "1.0.0" }
-    buildTypes { release { isMinifyEnabled = false } }
+    defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "1.0.1" }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Use Android's automatically generated debug keystore so the APK is installable
+            // without user-managed signing keys or GitHub secrets.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
