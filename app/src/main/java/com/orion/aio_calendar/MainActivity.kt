@@ -114,7 +114,7 @@ private data class BangladeshHoliday(val date: LocalDate, val title: String, val
 private fun bangladeshHolidays(year: Int): List<BangladeshHoliday> {
  val rows = when (year) {
   2026 -> listOf("2026-02-04|Shab-e-Barat|Executive", "2026-02-21|Shaheed Day & International Mother Language Day|General", "2026-03-17|Shab-e-Qadr|Executive", "2026-03-18|Additional public holiday|Executive", "2026-03-19|Eid-ul-Fitr holiday|Executive", "2026-03-20|Jumatul Bida|General", "2026-03-21|Eid-ul-Fitr|General", "2026-03-22|Eid-ul-Fitr holiday|Executive", "2026-03-23|Eid-ul-Fitr holiday|Executive", "2026-03-26|Independence & National Day|General", "2026-04-14|Bangla New Year|Executive", "2026-05-01|May Day & Buddha Purnima|General", "2026-05-26|Eid-ul-Azha holiday|Executive", "2026-05-27|Eid-ul-Azha holiday|Executive", "2026-05-28|Eid-ul-Azha|General", "2026-05-29|Eid-ul-Azha holiday|Executive", "2026-05-30|Eid-ul-Azha holiday|Executive", "2026-05-31|Eid-ul-Azha holiday|Executive", "2026-06-26|Ashura|Executive", "2026-08-05|July Mass Uprising Day|General", "2026-08-26|Eid-e-Miladunnabi|General", "2026-09-04|Janmashtami|General", "2026-10-20|Maha Nabami|Executive", "2026-10-21|Bijoya Dashami|General", "2026-10-22|Durga Puja additional holiday|Executive", "2026-11-07|National Revolution & Solidarity Day|General", "2026-12-16|Victory Day|General", "2026-12-25|Christmas Day|General")
-  2027 -> listOf("2027-01-24|Shab-e-Barat|Executive", "2027-02-21|Shaheed Day & International Mother Language Day|General", "2027-03-07|Shab-e-Qadr|Executive", "2027-03-08|Eid-ul-Fitr holiday|Executive", "2027-03-09|Eid-ul-Fitr holiday|Executive", "2027-03-10|Shab-e-Qadr|General", "2027-03-11|Eid-ul-Fitr holiday|Executive", "2027-03-12|Eid-ul-Fitr holiday|Executive", "2027-03-26|Independence & National Day|General", "2027-04-14|Bangla New Year|Executive", "2027-05-01|May Day|General", "2027-05-15|Eid-ul-Azha holiday|Executive", "2027-05-16|Eid-ul-Azha holiday|Executive", "2027-05-17|Eid-ul-Azha|General", "2027-05-18|Eid-ul-Azha holiday|Executive", "2027-05-19|Eid-ul-Azha holiday|Executive", "2027-05-20|Buddha Purnima|General", "2027-05-21|Eid-ul-Azha holiday|Executive", "2027-06-16|Ashura|Executive", "2027-08-05|July Mass Uprising Day|General", "2027-08-15|Eid-e-Miladunnabi|General", "2027-08-25|Janmashtami|General", "2027-10-09|Maha Nabami|Executive", "2027-10-10|Bijoya Dashami|General", "2027-11-07|National Revolution & Solidarity Day|General", "2027-12-16|Victory Day|General", "2027-12-25|Christmas Day|General")
+  2027 -> listOf("2027-01-24|Shab-e-Barat|Executive", "2027-02-21|Shaheed Day & International Mother Language Day|General", "2027-03-05|Janmashtami|General", "2027-03-07|Shab-e-Qadr|Executive", "2027-03-08|Eid-ul-Fitr holiday|Executive", "2027-03-09|Eid-ul-Fitr holiday|Executive", "2027-03-10|Shab-e-Qadr|General", "2027-03-11|Eid-ul-Fitr holiday|Executive", "2027-03-12|Eid-ul-Fitr holiday|Executive", "2027-03-26|Independence & National Day|General", "2027-04-14|Bangla New Year|Executive", "2027-05-01|May Day|General", "2027-05-15|Eid-ul-Azha holiday|Executive", "2027-05-16|Eid-ul-Azha holiday|Executive", "2027-05-17|Eid-ul-Azha|General", "2027-05-18|Eid-ul-Azha holiday|Executive", "2027-05-19|Eid-ul-Azha holiday|Executive", "2027-05-20|Buddha Purnima|General", "2027-05-21|Eid-ul-Azha holiday|Executive", "2027-06-16|Ashura|Executive", "2027-08-05|July Mass Uprising Day|General", "2027-08-15|Eid-e-Miladunnabi|General", "2027-08-25|Janmashtami|General", "2027-10-09|Maha Nabami|Executive", "2027-10-10|Bijoya Dashami|General", "2027-11-07|National Revolution & Solidarity Day|General", "2027-12-16|Victory Day|General", "2027-12-25|Christmas Day|General")
   else -> emptyList()
  }
  return rows.mapNotNull { row -> val p = row.split("|"); runCatching { BangladeshHoliday(LocalDate.parse(p[0]), p[1], p[2]) }.getOrNull() }
@@ -219,6 +219,16 @@ private fun AioApp() {
             }
         }
     }
+    if (downloadProgress >= 0f) AlertDialog(
+        onDismissRequest = { downloadProgress = -1f },
+        title = { Text("AIO Calendar update") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(downloadMessage, color = Muted, fontSize = 12.sp)
+            LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
+            Text((downloadProgress * 100).toInt().toString() + "%", color = Mint, fontWeight = FontWeight.Bold)
+        } },
+        confirmButton = { TextButton(onClick = { downloadProgress = -1f }) { Text("Hide") } }
+    )
     if (showUpdateDialog && latestRelease != null) AlertDialog(
         onDismissRequest = { showUpdateDialog = false },
         icon = { Icon(Icons.Default.SystemUpdate, null, tint = Mint, modifier = Modifier.size(34.dp)) },
@@ -351,12 +361,14 @@ private fun AioApp() {
         }
     }
 
+}
+
 @Composable
 private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color, hijriBangla: Boolean, weekStart: String, compact: Boolean, haptics: Boolean, showGovtHolidays: Boolean) {
     val bnPage = page == 1
     val hijriPage = page == 2
     val haptic = LocalHapticFeedback.current
-    val holidays = if (showGovtHolidays) bangladeshHolidays(month.year) else emptyList()
+    val holidays = if (showGovtHolidays) (bangladeshHolidays(month.year - 1) + bangladeshHolidays(month.year) + bangladeshHolidays(month.year + 1)) else emptyList()
     val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(selected, hijriBangla) }
     val displayedHijriStart = if (hijriPage) LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)) else month.atDay(1)
     val displayedDays = if (hijriPage) HijrahDate.from(selected).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt() else month.lengthOfMonth()
