@@ -6,11 +6,10 @@ plugins {
 android {
     namespace = "com.orion.aio_calendar"
     compileSdk = 35
-    defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "1.1.0" }
+    defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "1.2.0" }
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Auto-generated debug key: installable without user-managed signing setup.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
