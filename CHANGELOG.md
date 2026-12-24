@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 — Accurate calendars & smarter local tools
+- Rebuilt the Bangla calendar around its own month grid using the revised Bangladesh month-length rules, including leap-year Falgun handling.
+- Corrected the 2027 holiday entries for Jum'atul Bida and Eid-ul-Fitr.
+- Added a configurable Hijri date adjustment from -2 to +2 days for local moon-sighting differences; Arabic-script labels remain disabled.
+- Added local event editing, notes in the event list, and scheduled 9:00 AM event-day reminders that are restored after device reboot.
+- Added versioned JSON backup export with backward-compatible restore, plus ICS calendar export.
+- Added selectable Bangladesh prayer-time cities (Dhaka, Savar, Chattogram, Cumilla, Feni and Sylhet) and clarified that mosque timetables take precedence for Sehri/Iftar.
+- Fixed Settings to follow the selected light/dark appearance and improved light-theme text contrast.
+- Updated release workflow to derive the tag and APK filename from the Gradle version and run the unit-test task before packaging.
+
 ## 1.3.0 — Bangladesh holidays & modern experience
 - Added Bangladesh government general and executive holidays for 2026 and 2027, with markers and selected-day highlights in English, Bangla and Hijri calendars.
 - Replaced the settings popup with a dedicated full-screen settings experience and grouped modern controls.
