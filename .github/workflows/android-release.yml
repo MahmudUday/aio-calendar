@@ -27,6 +27,11 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Restore persistent app signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: aio-calendar-debug-signing-v1
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -41,16 +46,16 @@ jobs:
           test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK_PATH"
           mkdir -p release
-          cp "$APK_PATH" "release/AIO-CALENDAR-v1.1.0.apk"
+          cp "$APK_PATH" "release/AIO-CALENDAR-v1.2.0.apk"
           ls -lh release/
       - name: Publish or update GitHub Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
+          tag_name: v1.2.0
           target_commitish: main
-          name: AIO CALENDAR v1.1.0
-          files: release/AIO-CALENDAR-v1.1.0.apk
+          name: AIO CALENDAR v1.2.0
+          files: release/AIO-CALENDAR-v1.2.0.apk
           fail_on_unmatched_files: true
           overwrite_files: true
           generate_release_notes: true
