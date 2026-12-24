@@ -563,7 +563,7 @@ private val banglaMonthNames = listOf("বৈশাখ","জ্যৈষ্ঠ",
 private fun banglaYearStart(date: LocalDate): LocalDate =
     if (date >= LocalDate.of(date.year, 4, 14)) LocalDate.of(date.year, 4, 14) else LocalDate.of(date.year - 1, 4, 14)
 private fun banglaYearLengths(start: LocalDate): List<Int> =
-    listOf(31,31,31,31,31,31,30,30,30,30,if (start.year.isLeapYear) 30 else 29,30)
+    listOf(31,31,31,31,31,31,30,30,30,30,if (java.time.Year.isLeap((start.year + 1).toLong())) 30 else 29,30)
 private fun banglaMonthInfo(date: LocalDate): Triple<Int, Int, Int> {
     val start = banglaYearStart(date)
     var offset = java.time.temporal.ChronoUnit.DAYS.between(start, date).toInt()
