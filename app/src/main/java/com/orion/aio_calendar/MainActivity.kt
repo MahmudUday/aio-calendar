@@ -83,6 +83,7 @@ private fun AioApp() {
     var sync by remember { mutableStateOf(prefs.getString("sync", "Offline-ready") ?: "Offline-ready") }
     var prayer by remember { mutableStateOf(prefs.getString("prayer", "Refresh for prayer times") ?: "") }
     var holidays by remember { mutableStateOf(prefs.getString("holidays", "Holiday data not refreshed") ?: "") }
+    LaunchedEffect(Unit) { if (sync == "Offline-ready") { val data = refreshOnline(); prayer = data.first; holidays = data.second; sync = "Updated · cached for offline"; prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply() } }
     val fg = if (dark) Silver else Color(0xFF202A38)
     val card = if (dark) Panel else Color(0xDFFFFFFF)
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
