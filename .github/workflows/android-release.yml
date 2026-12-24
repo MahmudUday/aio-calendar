@@ -77,4 +77,4 @@ jobs:
             release/AIO-CALENDAR-v${{ env.VERSION_NAME }}.apk.sha256
           fail_on_unmatched_files: true
           overwrite_files: true
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
