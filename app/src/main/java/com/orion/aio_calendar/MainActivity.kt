@@ -317,16 +317,28 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
     val bnPage = page == 1
     val hijriPage = page == 2
     val haptic = LocalHapticFeedback.current
-    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(month.atDay(1), hijriBangla) }
+    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(selected, hijriBangla) }
+    val displayedHijriStart = if (hijriPage) LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)) else month.atDay(1)
+    val displayedDays = if (hijriPage) HijrahDate.from(selected).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt() else month.lengthOfMonth()
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
             Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Gregorian · " + selected.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), color = Muted, fontSize = 11.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onMonth(month.minusMonths(1)) }) { Icon(Icons.Default.ChevronLeft, null, tint = fg) }
+            IconButton(onClick = {
+                if (hijriPage) {
+                    val target = HijrahDate.from(selected).minus(1, java.time.temporal.ChronoUnit.MONTHS).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)
+                    val local = LocalDate.from(target); onSelect(local); onMonth(YearMonth.from(local))
+                } else onMonth(month.minusMonths(1))
+            }) { Icon(Icons.Default.ChevronLeft, null, tint = fg) }
             Text(title, Modifier.weight(1f), color = fg, textAlign = TextAlign.Center, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            IconButton(onClick = { onMonth(month.plusMonths(1)) }) { Icon(Icons.Default.ChevronRight, null, tint = fg) }
+            IconButton(onClick = {
+                if (hijriPage) {
+                    val target = HijrahDate.from(selected).plus(1, java.time.temporal.ChronoUnit.MONTHS).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)
+                    val local = LocalDate.from(target); onSelect(local); onMonth(YearMonth.from(local))
+                } else onMonth(month.plusMonths(1))
+            }) { Icon(Icons.Default.ChevronRight, null, tint = fg) }
             TextButton(onClick = { onMonth(YearMonth.now()); onSelect(LocalDate.now()) }) { Text("Today") }
         }
         GlassCard(card, page) {
@@ -336,14 +348,15 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                 labels.forEach { Text(it, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center, fontSize = 10.sp) }
             }
             Spacer(Modifier.height(6.dp))
-            val first = when (weekStart) { "Saturday" -> (month.atDay(1).dayOfWeek.value + 1) % 7; "Monday" -> month.atDay(1).dayOfWeek.value - 1; else -> month.atDay(1).dayOfWeek.value % 7 }
-            val total = ((first + month.lengthOfMonth() + 6) / 7) * 7
+            val first = when (weekStart) { "Saturday" -> (displayedHijriStart.dayOfWeek.value + 1) % 7; "Monday" -> displayedHijriStart.dayOfWeek.value - 1; else -> displayedHijriStart.dayOfWeek.value % 7 }
+            val total = ((first + displayedDays + 6) / 7) * 7
             for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
                 for (col in 0..6) {
                     val day = week * 7 + col - first + 1
                     Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
-                        if (day in 1..month.lengthOfMonth()) {
-                            val date = month.atDay(day); val chosen = selected == date
+                        if (day in 1..displayedDays) {
+                            val date = if (hijriPage) LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())) else month.atDay(day)
+                            val chosen = selected == date
                             val marked = events.any { it.date == date.toString() }
                             Column(Modifier.fillMaxSize().clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(date) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Text(when { bnPage -> banglaDay(date); hijriPage -> HijrahDate.from(date).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString(); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
