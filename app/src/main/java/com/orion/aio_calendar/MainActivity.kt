@@ -285,9 +285,9 @@ private fun AioApp() {
         text = { Text("Four calendars. One beautiful space. English, Bangla, Hijri and Ramadan — with your personal events saved privately on this device.") },
         confirmButton = { Button(onClick = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply(); if (latestRelease != null && compareVersions(latestRelease!!.version, BuildConfig.VERSION_NAME) > 0) showUpdateDialog = true }) { Text("Let's begin") } }
     )
-    if (showAdd) AlertDialog(onDismissRequest = { showAdd = false }, title = { Text((if (editingEventId == null) "Add event · " else "Edit event · ") + selected.toString()) }, text = {
+    if (showAdd) AlertDialog(onDismissRequest = { showAdd = false; editingEventId = null; title = ""; note = "" }, title = { Text((if (editingEventId == null) "Add event · " else "Edit event · ") + selected.toString()) }, text = {
         Column { OutlinedTextField(title, { title = it }, label = { Text("Event title") }, singleLine = true); Spacer(Modifier.height(8.dp)); OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }) }
-    }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) { val id = editingEventId ?: System.currentTimeMillis(); val e = AioEvent(id, selected.toString(), title.trim(), note.trim()); events = if (editingEventId == null) events + e else events.map { if (it.id == id) e else it }; saveEvents(prefs, events); AioEventReminderReceiver.schedule(context, e.id, e.date, e.title); notifySaved(context, if (editingEventId == null) "Event saved: " + e.title else "Event updated: " + e.title); title = ""; note = ""; editingEventId = null; showAdd = false } }) { Text("Save") } }, dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } })
+    }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) { val id = editingEventId ?: System.currentTimeMillis(); val e = AioEvent(id, selected.toString(), title.trim(), note.trim()); events = if (editingEventId == null) events + e else events.map { if (it.id == id) e else it }; saveEvents(prefs, events); AioEventReminderReceiver.schedule(context, e.id, e.date, e.title); notifySaved(context, if (editingEventId == null) "Event saved: " + e.title else "Event updated: " + e.title); title = ""; note = ""; editingEventId = null; showAdd = false } }) { Text("Save") } }, dismissButton = { TextButton(onClick = { showAdd = false; editingEventId = null; title = ""; note = "" }) { Text("Cancel") } })
     if (showEvents) AlertDialog(onDismissRequest = { showEvents = false }, title = { Text("My events") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(eventSearch, { eventSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search events") }, leadingIcon = { Icon(Icons.Default.Search, null) })
@@ -303,7 +303,7 @@ private fun AioApp() {
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; showAdd = true }) { Text("Add event") } })
+    }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; editingEventId = null; title = ""; note = ""; showAdd = true }) { Text("Add event") } })
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF182333)) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
     if (showSettings) {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF101A28), Ink, Color(0xFF171321)) else listOf(Color(0xFFE5F0F1), Color(0xFFF8F9FC), Color(0xFFEDEBFA)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
