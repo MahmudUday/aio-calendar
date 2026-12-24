@@ -27,19 +27,25 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Remove runner-generated debug keystore before cache restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f "$HOME/.android/debug.keystore"
       - name: Restore persistent app signing key
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: aio-calendar-debug-signing-v1
-      - name: Require the established release signing key
+      - name: Require and identify the established release signing key
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            echo "Signing-key cache is missing. Refusing to publish with a new certificate."
-            exit 1
-          fi
+          test -s "$HOME/.android/debug.keystore"
+          KEY_SHA256="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -n 's/.*SHA256: //p' | head -n1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test -n "$KEY_SHA256"
+          echo "AIO_SIGNING_CERT_SHA256=$KEY_SHA256" >> "$GITHUB_ENV"
+          echo "Restored signing certificate: $KEY_SHA256"
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -60,6 +66,8 @@ jobs:
           APK_PATH="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK_PATH"
+          APK_CERT_SHA256="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1 | tr '[:upper:]' '[:lower:]')"
+          test "$APK_CERT_SHA256" = "$AIO_SIGNING_CERT_SHA256"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH"
           mkdir -p release
           cp "$APK_PATH" "release/AIO-CALENDAR-v${VERSION_NAME}.apk"
