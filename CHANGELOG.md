@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.9.0 — Complete light-theme audit & new launcher icon
+- Rebuilt the shared light/dark Material 3 color schemes with explicit foreground, surface, outline and semantic colors so labels, secondary dates, selected states and holiday markers remain readable in both appearances.
+- Fixed light-mode contrast across the main calendar, selected-date summary, weekday labels, date tiles, Ramadan timetable, settings sections, chips, buttons, update dialogs, welcome dialog and event dialogs.
+- Replaced near-transparent white settings panels and white-on-white borders with clear surface fills and theme-aware outlines; softened excessive card shadows.
+- Applied the same selected-state foreground logic to calendar dates, navigation items and appearance buttons, preventing dark text on dark accents.
+- Synchronized status and navigation bar colors and icon brightness with the selected app theme.
+- Redesigned the adaptive launcher icon as a compact calendar mark with a centered grid, balanced proportions and Android safe-area padding; updated both standard and round adaptive launchers through their shared artwork.
+- Preserved the existing dark palette character, offline events, reminders, calendar calculations, update verification and stable signing identity.
+
+## 1.9.0 — Complete light-theme audit & new launcher icon
+- Rebuilt the shared light/dark Material 3 color schemes with explicit foreground, surface, outline and semantic colors so labels, secondary dates, selected states and holiday markers remain readable in both appearances.
+- Fixed light-mode contrast across the main calendar, selected-date summary, weekday labels, date tiles, Ramadan timetable, settings sections, chips, buttons, update dialogs, welcome dialog and event dialogs.
+- Replaced near-transparent white settings panels and white-on-white borders with clear surface fills and theme-aware outlines; softened excessive card shadows.
+- Applied the same selected-state foreground logic to calendar dates, navigation items and appearance buttons, preventing dark text on dark accents.
+- Synchronized status and navigation bar colors and icon brightness with the selected app theme.
+- Redesigned the adaptive launcher icon as a compact calendar mark with a centered grid, balanced proportions and Android safe-area padding; updated both standard and round adaptive launchers through their shared artwork.
+- Preserved the existing dark palette character, offline events, reminders, calendar calculations, update verification and stable signing identity.
+
 ## 1.8.1 — Reliable public updater
 - Added the required GitHub API User-Agent header and pinned the supported GitHub API version header to release checks.
 - Made the updater use an explicit GET request and reject incomplete release responses or releases without an APK SHA-256 digest, rather than treating incomplete metadata as an installable update.
