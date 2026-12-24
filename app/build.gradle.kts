@@ -7,10 +7,18 @@ android {
     namespace = "com.orion.aio_calendar"
     compileSdk = 35
     defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 7; versionName = "1.5.0" }
+    signingConfigs {
+        create("aioStableRelease") {
+            storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("aioStableRelease")
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
