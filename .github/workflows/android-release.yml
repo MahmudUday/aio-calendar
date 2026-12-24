@@ -67,6 +67,8 @@ jobs:
           test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK_PATH"
           APK_CERT_SHA256="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1 | tr '[:upper:]' '[:lower:]')"
+          echo "APK certificate: $APK_CERT_SHA256"
+          echo "Expected certificate: $AIO_SIGNING_CERT_SHA256"
           test "$APK_CERT_SHA256" = "$AIO_SIGNING_CERT_SHA256"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH"
           mkdir -p release
