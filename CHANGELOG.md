@@ -8,6 +8,7 @@
 - Improved the updater with a background-capable download-completion receiver and SHA-256 verification using the GitHub release asset digest before opening the installer.
 - Reordered signing-key cache restoration so the fallback key is generated only on a cache miss; added a downloadable APK checksum file to releases.
 - Kept personal events local and offline; disabled Android cloud backup for app-private data.
+- **One-time v1.4.0 migration:** the previous CI run used a different generated debug certificate, so Android cannot install v1.5.0 over v1.4.0. Export the JSON events backup, uninstall v1.4.0, install v1.5.0, then restore the backup. The v1.5.0 signing identity is now restored from the established cache and kept warm daily for future in-place updates.
 
 
 ## 1.4.0 — Accurate calendars & smarter local tools
