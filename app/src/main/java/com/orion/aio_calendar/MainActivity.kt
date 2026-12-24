@@ -249,81 +249,97 @@ private fun AioApp() {
             }
         }
     }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; showAdd = true }) { Text("Add event") } })
-    if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Tune, null, tint = Mint)
-            Spacer(Modifier.width(9.dp))
-            Column { Text("Settings", fontWeight = FontWeight.Black); Text("Make your calendar feel yours", color = Muted, fontSize = 10.sp) }
-        }
-    }, text = {
-        Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            SettingsSection("Appearance & interaction", Icons.Default.Palette) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Dark glass theme", fontWeight = FontWeight.SemiBold); Text("Midnight glass with mint and violet accents", color = Muted, fontSize = 10.sp) }; Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Compact calendar", fontWeight = FontWeight.SemiBold); Text("Reduce spacing in date cells", color = Muted, fontSize = 10.sp) }; Switch(compactCalendar, { compactCalendar = it; prefs.edit().putBoolean("compact_calendar", it).apply() }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Touch haptics", fontWeight = FontWeight.SemiBold); Text("Subtle feedback on date selection", color = Muted, fontSize = 10.sp) }; Switch(haptics, { haptics = it; prefs.edit().putBoolean("haptics", it).apply() }) }
-            }
-            SettingsSection("Calendar preferences", Icons.Default.CalendarMonth) {
-                Text("Default calendar", fontWeight = FontWeight.SemiBold)
-                listOf("English", "বাংলা", "Hijri").forEach { item ->
-                    Row(Modifier.fillMaxWidth().clickable { language = item; page = when (item) { "বাংলা" -> 1; "Hijri" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(language == item, { language = item; page = when (item) { "বাংলা" -> 1; "Hijri" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }); Text(item)
-                    }
+    if (showSettings) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101A28), Ink, Color(0xFF171321)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PERSONALISE YOUR SPACE", color = Mint, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text("Settings", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text("AIO Calendar · controls & preferences", color = Muted, fontSize = 11.sp)
                 }
-                Divider(color = Muted.copy(alpha = .2f))
-                Text("Hijri date language", fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("English", "বাংলা").forEach { item -> FilterChip(selected = hijriLanguage == item, onClick = { hijriLanguage = item; prefs.edit().putString("hijri_language", item).apply() }, label = { Text(item) }) }
+                IconButton(onClick = { showSettings = false }) { Icon(Icons.Default.Close, "Close settings", tint = Color.White) }
+            }
+            Spacer(Modifier.height(12.dp))
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsSection("Appearance & interaction", Icons.Default.Palette) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Dark glass theme", fontWeight = FontWeight.SemiBold, color = Color.White); Text("Midnight glass with mint and violet accents", color = Muted, fontSize = 10.sp) }; Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Compact calendar", fontWeight = FontWeight.SemiBold, color = Color.White); Text("Reduce spacing in date cells", color = Muted, fontSize = 10.sp) }; Switch(compactCalendar, { compactCalendar = it; prefs.edit().putBoolean("compact_calendar", it).apply() }) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Touch haptics", fontWeight = FontWeight.SemiBold, color = Color.White); Text("Subtle feedback on date selection", color = Muted, fontSize = 10.sp) }; Switch(haptics, { haptics = it; prefs.edit().putBoolean("haptics", it).apply() }) }
                 }
-                Text("Week starts on", fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Saturday", "Sunday", "Monday").forEach { item -> FilterChip(selected = weekStart == item, onClick = { weekStart = item; prefs.edit().putString("week_start", item).apply() }, label = { Text(item) }) }
-                }
-            }
-            SettingsSection("Notifications", Icons.Default.NotificationsActive) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Event notifications", fontWeight = FontWeight.SemiBold); Text("Notify when you save an event", color = Muted, fontSize = 10.sp) }; Switch(notificationsEnabled, { notificationsEnabled = it; prefs.edit().putBoolean("notifications", it).apply() }) }
-            }
-            SettingsSection("Personal event backup", Icons.Default.FolderCopy) {
-                Text("Export a copy or restore your events from a JSON backup. Your events stay on this device unless you choose to share a backup.", color = Muted, fontSize = 11.sp)
-                OutlinedButton(onClick = {
-                    val backup = JSONArray()
-                    events.forEach { backup.put(JSONObject().put("id", it.id).put("date", it.date).put("title", it.title).put("note", it.note)) }
-                    val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, backup.toString())
-                    context.startActivity(Intent.createChooser(share, "Export AIO Calendar backup"))
-                }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileUpload, null); Text(" Export backup") }
-                OutlinedButton(onClick = { backupPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileDownload, null); Text(" Restore backup") }
-            }
-            SettingsSection("Automatic updates", Icons.Default.SystemUpdate) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Check on app launch", fontWeight = FontWeight.SemiBold); Text("Show a popup when a new release is available", color = Muted, fontSize = 10.sp) }; Switch(autoUpdate, { autoUpdate = it; prefs.edit().putBoolean("auto_update", it).apply() }) }
-                Text(updateStatus, color = Muted, fontSize = 11.sp)
-                latestRelease?.let { Text("Latest release · " + it.version, color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                if (updateBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Button(onClick = {
-                    scope.launch {
-                        updateBusy = true
-                        val result = checkLatestRelease()
-                        updateBusy = false
-                        latestRelease = result
-                        updateStatus = when {
-                            result == null -> "Cannot reach the public update feed. Connect to the internet and try again."
-                            compareVersions(result.version, BuildConfig.VERSION_NAME) <= 0 -> "You are using the latest version."
-                            else -> "Version " + result.version + " is available."
+                SettingsSection("Calendar preferences", Icons.Default.CalendarMonth) {
+                    Text("Default calendar", fontWeight = FontWeight.SemiBold, color = Color.White)
+                    listOf("English", "বাংলা", "Hijri").forEach { item ->
+                        Row(Modifier.fillMaxWidth().clickable { language = item; page = when (item) { "বাংলা" -> 1; "Hijri" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(language == item, { language = item; page = when (item) { "বাংলা" -> 1; "Hijri" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }); Text(item, color = Color.White)
                         }
-                        if (result != null && compareVersions(result.version, BuildConfig.VERSION_NAME) > 0) showUpdateDialog = true
                     }
-                }, modifier = Modifier.fillMaxWidth(), enabled = !updateBusy) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Check now") }
-                latestRelease?.takeIf { compareVersions(it.version, BuildConfig.VERSION_NAME) > 0 }?.let { release ->
-                    OutlinedButton(onClick = { startApkDownload(context, release.apkUrl) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Text(" Download & install " + release.version) }
+                    Divider(color = Muted.copy(alpha = .2f))
+                    Text("Hijri date language", fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("English", "বাংলা").forEach { item -> FilterChip(selected = hijriLanguage == item, onClick = { hijriLanguage = item; prefs.edit().putString("hijri_language", item).apply() }, label = { Text(item) }) } }
+                    Text("Week starts on", fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Saturday", "Sunday", "Monday").forEach { item -> FilterChip(selected = weekStart == item, onClick = { weekStart = item; prefs.edit().putString("week_start", item).apply() }, label = { Text(item) }) } }
+                }
+                SettingsSection("Bangladesh holidays", Icons.Default.Flag) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Show government holidays", color = Color.White, fontWeight = FontWeight.SemiBold); Text("Mark official holidays in every calendar", color = Muted, fontSize = 10.sp) }; Switch(showGovtHolidays, { showGovtHolidays = it; prefs.edit().putBoolean("show_govt_holidays", it).apply() }) }
+                    Text("Official 2026–2027 general and executive dates are included. Moon-sighting dates may change.", color = Muted, fontSize = 10.sp)
+                }
+                SettingsSection("Notifications", Icons.Default.NotificationsActive) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Event notifications", color = Color.White, fontWeight = FontWeight.SemiBold); Text("Notify when you save an event", color = Muted, fontSize = 10.sp) }; Switch(notificationsEnabled, { notificationsEnabled = it; prefs.edit().putBoolean("notifications", it).apply() }) }
+                }
+                SettingsSection("Personal event backup", Icons.Default.FolderCopy) {
+                    Text("Export a copy or restore your events from a JSON backup. Your events stay on this device unless you choose to share a backup.", color = Muted, fontSize = 11.sp)
+                    OutlinedButton(onClick = {
+                        val backup = JSONArray()
+                        events.forEach { backup.put(JSONObject().put("id", it.id).put("date", it.date).put("title", it.title).put("note", it.note)) }
+                        val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, backup.toString())
+                        context.startActivity(Intent.createChooser(share, "Export AIO Calendar backup"))
+                    }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileUpload, null); Text(" Export backup") }
+                    OutlinedButton(onClick = { backupPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileDownload, null); Text(" Restore backup") }
+                }
+                SettingsSection("Automatic updates", Icons.Default.SystemUpdate) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Check on app launch", color = Color.White, fontWeight = FontWeight.SemiBold); Text("Show an update alert when a new release is available", color = Muted, fontSize = 10.sp) }; Switch(autoUpdate, { autoUpdate = it; prefs.edit().putBoolean("auto_update", it).apply() }) }
+                    Text(updateStatus, color = Muted, fontSize = 11.sp)
+                    latestRelease?.let { Text("Latest release · " + it.version, color = Mint, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    if (updateBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (downloadProgress >= 0f) { Text(downloadMessage, color = Mint, fontSize = 11.sp); LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth()) }
+                    else if (downloadMessage.isNotBlank()) Text(downloadMessage, color = Muted, fontSize = 11.sp)
+                    Button(onClick = {
+                        scope.launch {
+                            updateBusy = true
+                            val result = checkLatestRelease()
+                            updateBusy = false
+                            latestRelease = result
+                            updateStatus = when {
+                                result == null -> "Cannot reach the public update feed. Connect to the internet and try again."
+                                compareVersions(result.version, BuildConfig.VERSION_NAME) <= 0 -> "You are using the latest version."
+                                else -> "Version " + result.version + " is available."
+                            }
+                            if (result != null && compareVersions(result.version, BuildConfig.VERSION_NAME) > 0) showUpdateDialog = true
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), enabled = !updateBusy) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Check for updates") }
+                    latestRelease?.takeIf { compareVersions(it.version, BuildConfig.VERSION_NAME) > 0 }?.let { release ->
+                        OutlinedButton(onClick = { startApkDownload(context, release.apkUrl) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Text(" Download & install " + release.version) }
+                    }
+                }
+                SettingsSection("App credits", Icons.Default.Verified) {
+                    Text("MAHMUD UDAY", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                    Text("Creator · AIO Calendar", color = Muted, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://orion.is-a.dev"))) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Language, null); Text(" Website") }
+                        OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MahmudUday"))) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Code, null); Text(" GitHub") }
+                    }
+                }
+                SettingsSection("About AIO Calendar", Icons.Default.Info) {
+                    Text("AIO CALENDAR · v" + BuildConfig.VERSION_NAME, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("English · Bangla · Hijri · Ramadan · Local events · Offline access", color = Muted, fontSize = 11.sp)
+                    Text("No account or cloud sync. Personal events remain on this device.", color = Muted, fontSize = 11.sp)
+                    Text("Bangla and Hijri dates are calendar estimates; verify religious dates locally.", color = Muted, fontSize = 11.sp)
                 }
             }
-            SettingsSection("About AIO Calendar", Icons.Default.Info) {
-                Text("AIO CALENDAR · v" + BuildConfig.VERSION_NAME, fontWeight = FontWeight.Bold)
-                Text("English · Bangla · Hijri · Ramadan · Local events · Offline access", color = Muted, fontSize = 11.sp)
-                Text("Personal events stay on this device. No account or cloud sync.", color = Muted, fontSize = 11.sp)
-                Text("Bangla and Hijri dates are calendar estimates; verify religious dates locally.", color = Muted, fontSize = 11.sp)
-            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = { showSettings = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
         }
-    }, confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } })
-}
+    }
 
 @Composable
 private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color, hijriBangla: Boolean, weekStart: String, compact: Boolean, haptics: Boolean, showGovtHolidays: Boolean) {
