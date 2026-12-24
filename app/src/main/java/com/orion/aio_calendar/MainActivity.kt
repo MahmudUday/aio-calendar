@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -83,6 +84,24 @@ private fun AioApp() {
     val prefs = remember { context.getSharedPreferences("aio_local", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
+    var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications", true)) }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: "[]"
+                val array = JSONArray(raw)
+                val restored = (0 until array.length()).map { index ->
+                    val item = array.getJSONObject(index)
+                    AioEvent(item.getLong("id"), item.getString("date"), item.getString("title"), item.optString("note"))
+                }
+                events = restored
+                saveEvents(prefs, restored)
+                android.widget.Toast.makeText(context, "Backup restored", android.widget.Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(context, "Invalid backup file", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
@@ -156,8 +175,17 @@ private fun AioApp() {
         }
     }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; showAdd = true }) { Text("Add event") } })
     if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Settings") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text("Dark appearance", Modifier.weight(1f)); Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("Event notifications", Modifier.weight(1f)); Switch(notificationsEnabled, { notificationsEnabled = it; prefs.edit().putBoolean("notifications", it).apply() }) }
+            Text("Personal event backup", fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = {
+                val backup = JSONArray()
+                events.forEach { backup.put(JSONObject().put("id", it.id).put("date", it.date).put("title", it.title).put("note", it.note)) }
+                val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, backup.toString())
+                context.startActivity(Intent.createChooser(share, "Export AIO Calendar backup"))
+            }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileUpload, null); Text(" Export backup") }
+            OutlinedButton(onClick = { backupPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileDownload, null); Text(" Restore backup") }
             Text("Default calendar on launch", fontWeight = FontWeight.SemiBold)
             listOf("English", "বাংলা", "العربية").forEach { item -> Row(Modifier.fillMaxWidth().clickable { language = item; page = when (item) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }, verticalAlignment = Alignment.CenterVertically) { RadioButton(language == item, { language = item; page = when (item) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }); Text(item) } }
             Divider()
@@ -321,6 +349,7 @@ private fun saveEvents(p: android.content.SharedPreferences, events: List<AioEve
     p.edit().putString("events", a.toString()).apply()
 }
 private fun notifySaved(context: Context, title: String) {
+    if (!context.getSharedPreferences("aio_local", Context.MODE_PRIVATE).getBoolean("notifications", true)) return
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
     val n = NotificationCompat.Builder(context, "aio_events").setSmallIcon(R.drawable.ic_calendar_mark).setContentTitle("AIO Calendar").setContentText("Event saved: " + title).setAutoCancel(true).build()
     NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
