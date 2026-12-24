@@ -377,7 +377,7 @@ private fun AioApp() {
                     Text(sync, color = Muted, fontSize = 10.sp)
                 }
                 SettingsSection("Notifications", Icons.Default.NotificationsActive) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Event notifications", color = fg, fontWeight = FontWeight.SemiBold); Text("Notify when you save an event", color = Muted, fontSize = 10.sp) }; Switch(notificationsEnabled, { notificationsEnabled = it; prefs.edit().putBoolean("notifications", it).apply() }) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Event notifications", color = fg, fontWeight = FontWeight.SemiBold); Text("Reminder at 9:00 AM on the event day; alarms are restored after reboot", color = Muted, fontSize = 10.sp) }; Switch(notificationsEnabled, { notificationsEnabled = it; prefs.edit().putBoolean("notifications", it).apply() }) }
                 }
                 SettingsSection("Personal event backup", Icons.Default.FolderCopy) {
                     Text("Export a copy or restore your events from a JSON backup. Your events stay on this device unless you choose to share a backup.", color = Muted, fontSize = 11.sp)
