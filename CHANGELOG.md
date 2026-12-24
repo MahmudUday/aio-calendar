@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1 — Reliable public updater
+- Added the required GitHub API User-Agent header and pinned the supported GitHub API version header to release checks.
+- Made the updater use an explicit GET request and reject incomplete release responses or releases without an APK SHA-256 digest, rather than treating incomplete metadata as an installable update.
+- Preserved the existing SHA-256 verification before the Android installer is opened.
+
 ## 1.8.0 — Light theme & today-date clarity
 - Fixed light-theme calendar date cells showing unwanted shaded/filled backgrounds.
 - Restored the earlier clean circular date layout: transparent unselected dates, clear selected-day treatment, and a light today outline; removed the extra tiny companion-date text and per-cell shadows.
