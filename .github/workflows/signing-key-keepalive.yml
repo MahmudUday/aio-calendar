@@ -1,0 +1,26 @@
+name: AIO Calendar signing key cache keepalive
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  keep-signing-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore the established release signing key
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: aio-calendar-debug-signing-v1
+      - name: Verify the signing key is still available
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$HOME/.android/debug.keystore"
+          echo "Established AIO Calendar signing key is present."
