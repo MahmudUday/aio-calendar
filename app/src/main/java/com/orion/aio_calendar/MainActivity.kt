@@ -159,7 +159,7 @@ private fun AioApp() {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text("Dark appearance", Modifier.weight(1f)); Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
             Text("Default calendar on launch", fontWeight = FontWeight.SemiBold)
-            listOf("English", "বাংলা", "العربية").forEach { item -> Row(Modifier.fillMaxWidth().clickable { language = item; prefs.edit().putString("language", item).apply() }, verticalAlignment = Alignment.CenterVertically) { RadioButton(language == item, { language = item; page = when (item) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }); Text(item) } }
+            listOf("English", "বাংলা", "العربية").forEach { item -> Row(Modifier.fillMaxWidth().clickable { language = item; page = when (item) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }, verticalAlignment = Alignment.CenterVertically) { RadioButton(language == item, { language = item; page = when (item) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }); Text(item) } }
             Divider()
             Text("App updater", fontWeight = FontWeight.Bold)
             Text(updateStatus, color = Muted, fontSize = 12.sp)
