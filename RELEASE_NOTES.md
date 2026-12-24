@@ -19,4 +19,4 @@ This preserves your saved personal events. App preferences will need to be selec
 - Personal events remain local and offline.
 
 ## Future updates
-v1.5.0 is signed with the established cached signing identity. The release workflow restores this key before building and a daily keepalive workflow helps prevent cache expiry, so future updates can install in place while the signing cache remains available.
+v1.5.0 is signed with the established cached signing identity. The release workflow restores this key before building and refuses to publish if it is missing; a daily keepalive workflow helps prevent cache expiry. Future updates can install in place while the signing cache remains available.
