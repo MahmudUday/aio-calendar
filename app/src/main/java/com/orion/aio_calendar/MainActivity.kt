@@ -192,6 +192,7 @@ private fun AioApp() {
     var title by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var editingEventId by remember { mutableStateOf<Long?>(null) }
+    var eventSearch by remember { mutableStateOf("") }
     var sync by remember { mutableStateOf(prefs.getString("sync", "Offline-ready") ?: "Offline-ready") }
     var prayer by remember { mutableStateOf(prefs.getString("prayer", "Refresh for prayer times") ?: "") }
     var prayerCity by remember { mutableStateOf(prefs.getString("prayer_city", "Dhaka") ?: "Dhaka") }
@@ -288,12 +289,17 @@ private fun AioApp() {
         Column { OutlinedTextField(title, { title = it }, label = { Text("Event title") }, singleLine = true); Spacer(Modifier.height(8.dp)); OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }) }
     }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) { val id = editingEventId ?: System.currentTimeMillis(); val e = AioEvent(id, selected.toString(), title.trim(), note.trim()); events = if (editingEventId == null) events + e else events.map { if (it.id == id) e else it }; saveEvents(prefs, events); AioEventReminderReceiver.schedule(context, e.id, e.date, e.title); notifySaved(context, if (editingEventId == null) "Event saved: " + e.title else "Event updated: " + e.title); title = ""; note = ""; editingEventId = null; showAdd = false } }) { Text("Save") } }, dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } })
     if (showEvents) AlertDialog(onDismissRequest = { showEvents = false }, title = { Text("My events") }, text = {
-        if (events.isEmpty()) Text("No saved events yet.") else LazyColumn(Modifier.heightIn(max = 360.dp)) {
-            items(events.sortedBy { it.date }, key = { it.id }) { e ->
-                Row(Modifier.fillMaxWidth().clickable { selected = LocalDate.parse(e.date); month = YearMonth.from(selected); showEvents = false; page = 0 }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable { selected = LocalDate.parse(e.date); month = YearMonth.from(selected); showEvents = false; page = 0 }) { Text(e.title, fontWeight = FontWeight.SemiBold); Text(e.date, color = Muted, fontSize = 11.sp); if (e.note.isNotBlank()) Text(e.note, color = Muted, fontSize = 10.sp, maxLines = 2) }
-                    IconButton(onClick = { selected = LocalDate.parse(e.date); title = e.title; note = e.note; editingEventId = e.id; showEvents = false; showAdd = true }) { Icon(Icons.Default.Edit, "Edit event") }
-                    IconButton(onClick = { AioEventReminderReceiver.cancel(context, e.id); events = events.filterNot { it.id == e.id }; saveEvents(prefs, events) }) { Icon(Icons.Default.DeleteOutline, "Delete event") }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(eventSearch, { eventSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search events") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+            val filteredEvents = events.filter { it.title.contains(eventSearch, true) || it.note.contains(eventSearch, true) || it.date.contains(eventSearch, true) }.sortedBy { it.date }
+            if (filteredEvents.isEmpty()) Text(if (events.isEmpty()) "No saved events yet." else "No matching events.")
+            else LazyColumn(Modifier.heightIn(max = 330.dp)) {
+                items(filteredEvents, key = { it.id }) { e ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).clickable { selected = LocalDate.parse(e.date); month = YearMonth.from(selected); showEvents = false; page = 0 }) { Text(e.title, fontWeight = FontWeight.SemiBold); Text(e.date, color = Muted, fontSize = 11.sp); if (e.note.isNotBlank()) Text(e.note, color = Muted, fontSize = 10.sp, maxLines = 2) }
+                        IconButton(onClick = { selected = LocalDate.parse(e.date); title = e.title; note = e.note; editingEventId = e.id; showEvents = false; showAdd = true }) { Icon(Icons.Default.Edit, "Edit event") }
+                        IconButton(onClick = { AioEventReminderReceiver.cancel(context, e.id); events = events.filterNot { it.id == e.id }; saveEvents(prefs, events) }) { Icon(Icons.Default.DeleteOutline, "Delete event") }
+                    }
                 }
             }
         }
