@@ -1,13 +1,10 @@
-# AIO CALENDAR v1.8.0
+# AIO CALENDAR v1.8.1
 
-## What's fixed
-- Removed unwanted background shades from calendar date cells, especially in Light Mode.
-- Restored the clean earlier calendar date display: square grid spacing with simple circular date cells, no per-cell shadow or extra companion-date text; selected date remains highlighted and today is indicated with a subtle outline.
-- Added a dedicated Today companion-date strip below all three calendars:
-  - English calendar: today's Bangla + Hijri dates.
-  - Bangla calendar: today's English + Hijri dates.
-  - Hijri calendar: today's English + Bangla dates.
-- The Today strip always reflects the actual current date, not the selected calendar date. Hijri adjustment affects only the Hijri date.
+## Updater fix
+- Fixed GitHub public release checks by sending a valid User-Agent header and the current GitHub REST API version header.
+- Uses an explicit GET request to the latest-release endpoint.
+- Rejects empty or incomplete release metadata and refuses to offer an APK if its SHA-256 digest is missing.
+- APK SHA-256 verification remains mandatory before installation.
 
 ## Compatibility
-Existing calendar preferences, personal events, reminders and offline data remain intact. The public updater continues to verify the APK SHA-256 before Android installer hand-off. CI must verify the established signing certificate before publishing.
+This is a signed in-place update for existing AIO Calendar installations. Personal events, preferences, reminders and offline data remain on the device.
