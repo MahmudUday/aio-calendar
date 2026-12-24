@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0 — Premium graphite calendar redesign
+- Replaced the green/sage visual identity with a refined graphite, silver and soft-lavender palette across dark and light themes.
+- Redesigned the English, Bangla and Hijri calendar date cells with rounded glass tiles, layered date labels, clear today/selected states and more readable event/holiday markers.
+- Added a prominent selected-date summary card with a large date tile and refined month navigation.
+- Set Saturday as the default first day of the week for new installs; the week-start preference remains configurable in Settings.
+- Refined weekday labels, glass surfaces, settings panels and bottom navigation for a more consistent premium appearance.
+- Updated the launcher icon to match the new graphite/lavender identity.
+- Kept automatic in-app release checks, APK SHA-256 verification and the established signing identity for compatible in-place updates. Android will still ask the user to confirm installation.
+
 ## 1.5.0 — Refined experience, location and Ramadan 1448
 - Reworked the visual palette with restrained graphite, sage and warm neutral tones; added consistent modern system typography and a gently animated app header.
 - Refined the translucent bottom navigation and calendar surfaces; the welcome message now opens with “Assalamu Alaikum” on each app launch.
@@ -9,7 +18,6 @@
 - Restored the established signing key before builds and made the release workflow fail closed if that key is missing, preventing silent certificate rotation; a daily cache keepalive helps preserve it. Added a downloadable APK checksum file to releases.
 - Kept personal events local and offline; disabled Android cloud backup for app-private data.
 - **One-time v1.4.0 migration:** the previous CI run used a different generated debug certificate, so Android cannot install v1.5.0 over v1.4.0. Export the JSON events backup, uninstall v1.4.0, install v1.5.0, then restore the backup. The v1.5.0 signing identity is now restored from the established cache and kept warm daily for future in-place updates.
-
 
 ## 1.4.0 — Accurate calendars & smarter local tools
 - Rebuilt the Bangla calendar around its own month grid using the revised Bangladesh month-length rules, including leap-year Falgun handling.
@@ -28,14 +36,11 @@
 - Added in-app update download progress and status tracking with Android installer hand-off.
 - Preserved offline personal events, event backup/restore and automatic release checks.
 
-
 ## 1.2.0 — Premium calendar & updater
 - Added English and Bangla Hijri date rendering (e.g. 2 Rajab 1448 AH / ২ রজব ১৪৪৮ হিজরি); removed Arabic-script calendar labels.
 - Added an automatic release check on app launch with an update-available popup and release notes.
 - Added DownloadManager APK download, unknown-app install permission hand-off, and automatic installer launch after download.
-- Added richer Settings sections for appearance, haptics, compact layout, first day of week, Hijri date language, notifications, backup/restore and updater preferences.
-- Added dynamic page slide/fade transitions, spring-based date selection and floating navigation motion.
-- Reworked the launcher icon with a premium midnight glass, mint and violet calendar mark.
+- Added richer Settings controls and dynamic page transitions.
 - Added a persistent CI signing-key cache so subsequent releases can keep the same APK signing identity.
 - Personal events remain local and offline.
 
@@ -43,10 +48,7 @@
 - Added separate English, Bangla, Arabic and Ramadan navigation destinations.
 - Replaced the standard bottom bar with a floating Liquid Glass-style navigation dock.
 - Added a first-launch welcome intro and matching AIO Calendar launcher/notification icon.
-- Added animated page transitions, selected-tab motion, glass borders and smoother card layout.
-- Added Settings controls for appearance, calendar language, release checks and app information.
-- Added an in-app release checker and APK download hand-off.
-- Personal events remain local and offline.
+- Added animated page transitions and Settings controls.
 
 ## 1.0.1 — Installable APK
 - Release APK signed with automatically generated debug key.
