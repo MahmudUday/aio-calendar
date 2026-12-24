@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: aio-calendar-release-v1-4
+  group: aio-calendar-release-v1-5
   cancel-in-progress: true
 
 jobs:
@@ -27,7 +27,12 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - name: Prepare a stable fallback signing key
+      - name: Restore persistent app signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: aio-calendar-debug-signing-v1
+      - name: Create fallback signing key only on cache miss
         shell: bash
         run: |
           set -euo pipefail
@@ -35,11 +40,6 @@ jobs:
           if [ ! -s "$HOME/.android/debug.keystore" ]; then
             keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
-      - name: Restore persistent app signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: aio-calendar-debug-signing-v1
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -63,6 +63,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH"
           mkdir -p release
           cp "$APK_PATH" "release/AIO-CALENDAR-v${VERSION_NAME}.apk"
+          sha256sum "release/AIO-CALENDAR-v${VERSION_NAME}.apk" > "release/AIO-CALENDAR-v${VERSION_NAME}.apk.sha256"
           ls -lh release/
       - name: Publish or update GitHub Release
         if: github.ref == 'refs/heads/main'
@@ -71,7 +72,9 @@ jobs:
           tag_name: v${{ env.VERSION_NAME }}
           target_commitish: main
           name: AIO CALENDAR v${{ env.VERSION_NAME }}
-          files: release/AIO-CALENDAR-v${{ env.VERSION_NAME }}.apk
+          files: |
+            release/AIO-CALENDAR-v${{ env.VERSION_NAME }}.apk
+            release/AIO-CALENDAR-v${{ env.VERSION_NAME }}.apk.sha256
           fail_on_unmatched_files: true
           overwrite_files: true
           generate_release_notes: true
