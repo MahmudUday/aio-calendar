@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0 — Refined experience, location and Ramadan 1448
+- Reworked the visual palette with restrained graphite, sage and warm neutral tones; added consistent modern system typography and a gently animated app header.
+- Refined the translucent bottom navigation and calendar surfaces; the welcome message now opens with “Assalamu Alaikum” on each app launch.
+- Added optional device-location permission for coordinate-based prayer-time calculations. Cumilla remains the default and fallback when location is unavailable or denied.
+- Added the 30-day Cumilla Sehri, Fajr and Iftar schedule for Ramadan 1448 (2027), with location-based calculated estimates when device coordinates are enabled.
+- Improved the updater with a background-capable download-completion receiver and SHA-256 verification using the GitHub release asset digest before opening the installer.
+- Reordered signing-key cache restoration so the fallback key is generated only on a cache miss; added a downloadable APK checksum file to releases.
+- Kept personal events local and offline; disabled Android cloud backup for app-private data.
+
+
 ## 1.4.0 — Accurate calendars & smarter local tools
 - Rebuilt the Bangla calendar around its own month grid using the revised Bangladesh month-length rules, including leap-year Falgun handling.
 - Corrected the 2027 holiday entries for Jum'atul Bida and Eid-ul-Fitr.
