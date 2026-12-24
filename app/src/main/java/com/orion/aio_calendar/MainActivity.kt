@@ -316,6 +316,7 @@ private fun AioApp() {
 private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color, hijriBangla: Boolean, weekStart: String, compact: Boolean, haptics: Boolean) {
     val bnPage = page == 1
     val hijriPage = page == 2
+    val haptic = LocalHapticFeedback.current
     val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(month.atDay(1), hijriBangla) }
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
