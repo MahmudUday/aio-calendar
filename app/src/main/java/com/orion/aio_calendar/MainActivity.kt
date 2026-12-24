@@ -114,7 +114,7 @@ private data class BangladeshHoliday(val date: LocalDate, val title: String, val
 private fun bangladeshHolidays(year: Int): List<BangladeshHoliday> {
  val rows = when (year) {
   2026 -> listOf("2026-02-04|Shab-e-Barat|Executive", "2026-02-21|Shaheed Day & International Mother Language Day|General", "2026-03-17|Shab-e-Qadr|Executive", "2026-03-18|Additional public holiday|Executive", "2026-03-19|Eid-ul-Fitr holiday|Executive", "2026-03-20|Jumatul Bida|General", "2026-03-21|Eid-ul-Fitr|General", "2026-03-22|Eid-ul-Fitr holiday|Executive", "2026-03-23|Eid-ul-Fitr holiday|Executive", "2026-03-26|Independence & National Day|General", "2026-04-14|Bangla New Year|Executive", "2026-05-01|May Day & Buddha Purnima|General", "2026-05-26|Eid-ul-Azha holiday|Executive", "2026-05-27|Eid-ul-Azha holiday|Executive", "2026-05-28|Eid-ul-Azha|General", "2026-05-29|Eid-ul-Azha holiday|Executive", "2026-05-30|Eid-ul-Azha holiday|Executive", "2026-05-31|Eid-ul-Azha holiday|Executive", "2026-06-26|Ashura|Executive", "2026-08-05|July Mass Uprising Day|General", "2026-08-26|Eid-e-Miladunnabi|General", "2026-09-04|Janmashtami|General", "2026-10-20|Maha Nabami|Executive", "2026-10-21|Bijoya Dashami|General", "2026-10-22|Durga Puja additional holiday|Executive", "2026-11-07|National Revolution & Solidarity Day|General", "2026-12-16|Victory Day|General", "2026-12-25|Christmas Day|General")
-  2027 -> listOf("2027-01-24|Shab-e-Barat|Executive", "2027-02-21|Shaheed Day & International Mother Language Day|General", "2027-03-05|Janmashtami|General", "2027-03-07|Shab-e-Qadr|Executive", "2027-03-08|Eid-ul-Fitr holiday|Executive", "2027-03-09|Eid-ul-Fitr holiday|Executive", "2027-03-10|Shab-e-Qadr|General", "2027-03-11|Eid-ul-Fitr holiday|Executive", "2027-03-12|Eid-ul-Fitr holiday|Executive", "2027-03-26|Independence & National Day|General", "2027-04-14|Bangla New Year|Executive", "2027-05-01|May Day|General", "2027-05-15|Eid-ul-Azha holiday|Executive", "2027-05-16|Eid-ul-Azha holiday|Executive", "2027-05-17|Eid-ul-Azha|General", "2027-05-18|Eid-ul-Azha holiday|Executive", "2027-05-19|Eid-ul-Azha holiday|Executive", "2027-05-20|Buddha Purnima|General", "2027-05-20|Eid-ul-Azha holiday|Executive", "2027-06-16|Ashura|Executive", "2027-08-05|July Mass Uprising Day|General", "2027-08-15|Eid-e-Miladunnabi|General", "2027-08-25|Janmashtami|General", "2027-10-09|Maha Nabami|Executive", "2027-10-10|Bijoya Dashami|General", "2027-11-07|National Revolution & Solidarity Day|General", "2027-12-16|Victory Day|General", "2027-12-25|Christmas Day|General")
+  2027 -> listOf("2027-01-24|Shab-e-Barat|Executive", "2027-02-21|Shaheed Day & International Mother Language Day|General", "2027-03-05|Jumatul Bida|General", "2027-03-07|Shab-e-Qadr|Executive", "2027-03-08|Eid-ul-Fitr holiday|Executive", "2027-03-09|Eid-ul-Fitr holiday|Executive", "2027-03-10|Eid-ul-Fitr|General", "2027-03-11|Eid-ul-Fitr holiday|Executive", "2027-03-12|Eid-ul-Fitr holiday|Executive", "2027-03-26|Independence & National Day|General", "2027-04-14|Bangla New Year|Executive", "2027-05-01|May Day|General", "2027-05-15|Eid-ul-Azha holiday|Executive", "2027-05-16|Eid-ul-Azha holiday|Executive", "2027-05-17|Eid-ul-Azha|General", "2027-05-18|Eid-ul-Azha holiday|Executive", "2027-05-19|Eid-ul-Azha holiday|Executive", "2027-05-20|Buddha Purnima|General", "2027-05-20|Eid-ul-Azha holiday|Executive", "2027-06-16|Ashura|Executive", "2027-08-05|July Mass Uprising Day|General", "2027-08-15|Eid-e-Miladunnabi|General", "2027-08-25|Janmashtami|General", "2027-10-09|Maha Nabami|Executive", "2027-10-10|Bijoya Dashami|General", "2027-11-07|National Revolution & Solidarity Day|General", "2027-12-16|Victory Day|General", "2027-12-25|Christmas Day|General")
   else -> emptyList()
  }
  return rows.mapNotNull { row -> val p = row.split("|"); runCatching { BangladeshHoliday(LocalDate.parse(p[0]), p[1], p[2]) }.getOrNull() }
@@ -371,9 +371,9 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
     val hijriPage = page == 2
     val haptic = LocalHapticFeedback.current
     val holidays = if (showGovtHolidays) (bangladeshHolidays(month.year - 1) + bangladeshHolidays(month.year) + bangladeshHolidays(month.year + 1)) else emptyList()
-    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(selected, hijriBangla) }
-    val displayedHijriStart = if (hijriPage) LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)) else month.atDay(1)
-    val displayedDays = if (hijriPage) HijrahDate.from(selected).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt() else month.lengthOfMonth()
+    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(selected); else -> hijriMonthTitle(selected, hijriBangla) }
+    val displayedStart = when { hijriPage -> LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)); bnPage -> banglaMonthStart(selected); else -> month.atDay(1) }
+    val displayedDays = when { hijriPage -> HijrahDate.from(selected).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt(); bnPage -> banglaMonthLength(selected); else -> month.lengthOfMonth() }
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
             Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -384,14 +384,14 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                 if (hijriPage) {
                     val target = HijrahDate.from(selected).minus(1, java.time.temporal.ChronoUnit.MONTHS).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)
                     val local = LocalDate.from(target); onSelect(local); onMonth(YearMonth.from(local))
-                } else onMonth(month.minusMonths(1))
+                } else if (bnPage) { val local = banglaMonthStart(selected).minusDays(1); onSelect(local); onMonth(YearMonth.from(local)) } else onMonth(month.minusMonths(1))
             }) { Icon(Icons.Default.ChevronLeft, null, tint = fg) }
             Text(title, Modifier.weight(1f), color = fg, textAlign = TextAlign.Center, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             IconButton(onClick = {
                 if (hijriPage) {
                     val target = HijrahDate.from(selected).plus(1, java.time.temporal.ChronoUnit.MONTHS).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)
                     val local = LocalDate.from(target); onSelect(local); onMonth(YearMonth.from(local))
-                } else onMonth(month.plusMonths(1))
+                } else if (bnPage) { val local = banglaMonthStart(selected).plusDays(banglaMonthLength(selected).toLong()); onSelect(local); onMonth(YearMonth.from(local)) } else onMonth(month.plusMonths(1))
             }) { Icon(Icons.Default.ChevronRight, null, tint = fg) }
             TextButton(onClick = { onMonth(YearMonth.now()); onSelect(LocalDate.now()) }) { Text("Today") }
         }
@@ -402,14 +402,14 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                 labels.forEach { Text(it, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center, fontSize = 10.sp) }
             }
             Spacer(Modifier.height(6.dp))
-            val first = when (weekStart) { "Saturday" -> (displayedHijriStart.dayOfWeek.value + 1) % 7; "Monday" -> displayedHijriStart.dayOfWeek.value - 1; else -> displayedHijriStart.dayOfWeek.value % 7 }
+            val first = when (weekStart) { "Saturday" -> (displayedStart.dayOfWeek.value + 1) % 7; "Monday" -> displayedStart.dayOfWeek.value - 1; else -> displayedStart.dayOfWeek.value % 7 }
             val total = ((first + displayedDays + 6) / 7) * 7
             for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
                 for (col in 0..6) {
                     val day = week * 7 + col - first + 1
                     Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
                         if (day in 1..displayedDays) {
-                            val date = if (hijriPage) LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())) else month.atDay(day)
+                            val date = when { hijriPage -> LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())); bnPage -> displayedStart.plusDays((day - 1).toLong()); else -> month.atDay(day) }
                             val chosen = selected == date
                             val marked = events.any { it.date == date.toString() }
                             val holiday = holidays.firstOrNull { it.date == date }
@@ -493,22 +493,38 @@ private fun SettingsSection(title: String, icon: androidx.compose.ui.graphics.ve
     Column(modifier.clip(RoundedCornerShape(17.dp)).background(color).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(17.dp)).padding(10.dp)) { Text(label, color = Muted, fontSize = 9.sp); Text(value, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 private fun bn(value: Int) = value.toString().map { "০১২৩৪৫৬৭৮৯"[it.digitToInt()] }.joinToString("")
-private fun banglaDate(date: LocalDate): String {
-    val start = if (date >= LocalDate.of(date.year, 4, 14)) LocalDate.of(date.year, 4, 14) else LocalDate.of(date.year - 1, 4, 14)
-    val names = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
-    val lengths = listOf(31,31,31,31,31,30,30,30,30,30,if (date.isLeapYear) 30 else 29,30)
+private val banglaMonthNames = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
+private fun banglaYearStart(date: LocalDate): LocalDate =
+    if (date >= LocalDate.of(date.year, 4, 14)) LocalDate.of(date.year, 4, 14) else LocalDate.of(date.year - 1, 4, 14)
+private fun banglaYearLengths(start: LocalDate): List<Int> =
+    listOf(31,31,31,31,31,31,30,30,30,30,if (start.year.isLeapYear) 30 else 29,30)
+private fun banglaMonthInfo(date: LocalDate): Triple<Int, Int, Int> {
+    val start = banglaYearStart(date)
     var offset = java.time.temporal.ChronoUnit.DAYS.between(start, date).toInt()
+    val lengths = banglaYearLengths(start)
     var index = 0
     while (index < 11 && offset >= lengths[index]) { offset -= lengths[index]; index++ }
     val year = if (date >= LocalDate.of(date.year, 4, 14)) date.year - 593 else date.year - 594
-    return bn(offset + 1) + " " + names[index] + " " + bn(year)
+    return Triple(index, offset + 1, year)
+}
+private fun banglaMonthStart(date: LocalDate): LocalDate {
+    val start = banglaYearStart(date)
+    val (index, _, _) = banglaMonthInfo(date)
+    return start.plusDays(banglaYearLengths(start).take(index).sum().toLong())
+}
+private fun banglaMonthLength(date: LocalDate): Int {
+    val start = banglaYearStart(date)
+    val (index, _, _) = banglaMonthInfo(date)
+    return banglaYearLengths(start)[index]
+}
+private fun banglaDate(date: LocalDate): String {
+    val (index, day, year) = banglaMonthInfo(date)
+    return bn(day) + " " + banglaMonthNames[index] + " " + bn(year)
 }
 private fun banglaDay(date: LocalDate): String = banglaDate(date).substringBefore(" ")
 private fun banglaMonthTitle(date: LocalDate): String {
-    val names = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
-    val start = if (date >= LocalDate.of(date.year, 4, 14)) LocalDate.of(date.year, 4, 14) else LocalDate.of(date.year - 1, 4, 14)
-    val offset = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(start), YearMonth.from(date)).toInt()
-    return names[Math.floorMod(offset, 12)] + " " + bn(if (date >= LocalDate.of(date.year, 4, 14)) date.year - 593 else date.year - 594)
+    val (index, _, year) = banglaMonthInfo(date)
+    return banglaMonthNames[index] + " " + bn(year)
 }
 private fun hijriDate(date: LocalDate, bangla: Boolean = false): String = try {
     val h = HijrahDate.from(date)
