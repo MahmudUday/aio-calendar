@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.orion.aio_calendar"
     compileSdk = 35
-    defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 9; versionName = "1.7.0" }
+    defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 10; versionName = "1.8.0" }
     signingConfigs {
         create("aioStableRelease") {
             storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")

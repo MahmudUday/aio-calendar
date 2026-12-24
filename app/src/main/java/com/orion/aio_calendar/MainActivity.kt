@@ -527,6 +527,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
     val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(selected); else -> hijriMonthTitle(selected, hijriBangla, hijriOffset) }
     val displayedStart = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)).minusDays(hijriOffset.toLong()); bnPage -> banglaMonthStart(selected); else -> month.atDay(1) }
     val displayedDays = when { hijriPage -> HijrahDate.from(selected.plusDays(hijriOffset.toLong())).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt(); bnPage -> banglaMonthLength(selected); else -> month.lengthOfMonth() }
+    val todayDate = LocalDate.now()
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -572,7 +573,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
             for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
                 for (col in 0..6) {
                     val day = week * 7 + col - first + 1
-                    Box(Modifier.weight(1f).aspectRatio(if (compact) .86f else .76f).padding(2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
                         if (day in 1..displayedDays) {
                             val date = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())).minusDays(hijriOffset.toLong()); bnPage -> displayedStart.plusDays((day - 1).toLong()); else -> month.atDay(day) }
                             val chosen = selected == date
@@ -586,23 +587,19 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                                 hijriPage -> listOf("E " + date.dayOfMonth, "B " + banglaDay(date))
                                 else -> listOf("B " + banglaDay(date), "H " + hijriDayNumber(date, hijriOffset, hijriBangla))
                             }
-                            val tileFill = when { chosen -> Brush.linearGradient(listOf(Mint, Color(0xFFA9B4D8))); holiday != null -> Brush.linearGradient(listOf(Color(0x24FF9B91), Color(0x12FF9B91))); today -> Brush.linearGradient(listOf(Color(0x32C8C1FF), Color(0x18A9B4D8))); else -> Brush.linearGradient(listOf(Color(0x13FFFFFF), Color(0x08FFFFFF))) }
                             Column(
-                                Modifier.fillMaxSize().scale(dayScale).shadow(if (chosen) 9.dp else 2.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp))
-                                    .background(tileFill)
-                                    .border(if (chosen || today) 1.dp else .5.dp, if (chosen) Color.White.copy(alpha = .75f) else if (today) Mint.copy(alpha = .85f) else Color.White.copy(alpha = .07f), RoundedCornerShape(13.dp))
+                                Modifier.fillMaxSize().scale(dayScale).clip(CircleShape)
+                                    .background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                                    .border(if (today && !chosen) 1.dp else 0.dp, if (today && !chosen) Mint.copy(alpha = .75f) else Color.Transparent, CircleShape)
                                     .clickable { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(date) }
-                                    .padding(vertical = if (compact) 3.dp else 5.dp),
+                                    .padding(vertical = if (compact) 4.dp else 9.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Text(dayNumber, color = if (chosen) Ink else fg, fontWeight = if (chosen || today) FontWeight.ExtraBold else FontWeight.Medium, fontSize = if (compact) 13.sp else 14.sp, lineHeight = 16.sp)
-                                secondaryLines.forEach { line ->
-                                    Text(line, color = if (chosen) Ink.copy(alpha = .72f) else Muted, fontSize = 7.sp, lineHeight = 8.sp, maxLines = 1)
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(dayNumber, color = if (chosen) Ink else fg, fontWeight = if (chosen || today) FontWeight.ExtraBold else FontWeight.Medium, fontSize = 14.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (marked) Box(Modifier.size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
-                                    if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else Color(0xFFFF8A80), CircleShape))
+                                    if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else Color(0xFFFF8A65), CircleShape))
                                 }
                             }
                         }
@@ -610,9 +607,22 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                 }
             }
         }
+        Text("TODAY'S OTHER CALENDAR DATES", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DateTile("BANGLA DATE", banglaDate(selected), card, fg, Modifier.weight(1f))
-            DateTile("HIJRI DATE", hijriDate(selected, hijriBangla, hijriOffset), card, fg, Modifier.weight(1f))
+            when (page) {
+                0 -> {
+                    DateTile("TODAY · BANGLA", banglaDate(todayDate), card, fg, Modifier.weight(1f))
+                    DateTile("TODAY · HIJRI", hijriDate(todayDate, hijriBangla, hijriOffset), card, fg, Modifier.weight(1f))
+                }
+                1 -> {
+                    DateTile("TODAY · ENGLISH", todayDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), card, fg, Modifier.weight(1f))
+                    DateTile("TODAY · HIJRI", hijriDate(todayDate, hijriBangla, hijriOffset), card, fg, Modifier.weight(1f))
+                }
+                else -> {
+                    DateTile("TODAY · ENGLISH", todayDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), card, fg, Modifier.weight(1f))
+                    DateTile("TODAY · BANGLA", banglaDate(todayDate), card, fg, Modifier.weight(1f))
+                }
+            }
         }
         holidays.filter { it.date == selected }.takeIf { it.isNotEmpty() }?.let { dayHolidays ->
             GlassCard(card, page) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0 — Light theme & today-date clarity
+- Fixed light-theme calendar date cells showing unwanted shaded/filled backgrounds.
+- Restored the earlier clean circular date layout: transparent unselected dates, clear selected-day treatment, and a light today outline; removed the extra tiny companion-date text and per-cell shadows.
+- Added a dedicated Today companion-date strip below each calendar: English shows today's Bangla + Hijri dates; Bangla shows today's English + Hijri dates; Hijri shows today's English + Bangla dates.
+- Today companion dates always use the device's current date, independent of the date selected in the calendar; Hijri offset applies only to Hijri values.
+- Preserved saved events, reminders, calendar navigation, local/offline data and the verified in-app updater.
+
 ## 1.7.0 — Cross-calendar clarity & refined premium interface
 - English calendar cells now show Bangla and Hijri day numbers beneath the Gregorian date.
 - Bangla calendar cells now show Gregorian and Hijri day numbers beneath the Bangla date.
