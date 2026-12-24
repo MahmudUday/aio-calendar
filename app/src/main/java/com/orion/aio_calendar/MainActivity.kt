@@ -5,9 +5,6 @@ import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.provider.Settings
-import android.content.BroadcastReceiver
-import android.content.IntentFilter
-import android.provider.Settings
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -27,16 +24,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +50,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -326,8 +319,8 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
     val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(month.atDay(1), hijriBangla) }
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
-            Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(if (arPage) selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ar"))) else "Selected date · " + selected.toString(), color = Muted, fontSize = 11.sp)
+            Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Gregorian · " + selected.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), color = Muted, fontSize = 11.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onMonth(month.minusMonths(1)) }) { Icon(Icons.Default.ChevronLeft, null, tint = fg) }
@@ -337,10 +330,12 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
         }
         GlassCard(card, page) {
             Row(Modifier.fillMaxWidth()) {
-                (if (arPage) listOf("ح","ن","ث","ر","خ","ج","س") else if (bnPage) listOf("র","সো","ম","বু","বৃ","শু","শ") else listOf("S","M","T","W","T","F","S")).forEach { Text(it, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center, fontSize = 10.sp) }
+                val baseLabels = if (bnPage) listOf("র","সো","ম","বু","বৃ","শু","শ") else listOf("S","M","T","W","T","F","S")
+                val labels = when (weekStart) { "Saturday" -> listOf(baseLabels[6]) + baseLabels.take(6); "Monday" -> baseLabels.drop(1) + baseLabels.first(); else -> baseLabels }
+                labels.forEach { Text(it, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center, fontSize = 10.sp) }
             }
             Spacer(Modifier.height(6.dp))
-            val first = month.atDay(1).dayOfWeek.value % 7
+            val first = when (weekStart) { "Saturday" -> (month.atDay(1).dayOfWeek.value + 1) % 7; "Monday" -> month.atDay(1).dayOfWeek.value - 1; else -> month.atDay(1).dayOfWeek.value % 7 }
             val total = ((first + month.lengthOfMonth() + 6) / 7) * 7
             for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
                 for (col in 0..6) {
@@ -360,7 +355,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DateTile("BANGLA DATE", banglaDate(selected), card, fg, Modifier.weight(1f))
-            DateTile("HIJRI DATE", hijriDate(selected), card, fg, Modifier.weight(1f))
+            DateTile("HIJRI DATE", hijriDate(selected, hijriBangla), card, fg, Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text("Events on selected date", color = fg, fontWeight = FontWeight.Bold); Text(events.count { it.date == selected.toString() }.toString() + " saved", color = Muted, fontSize = 11.sp) }
@@ -372,9 +367,9 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
 private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate, hijriBangla: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard(card, 3) {
-            Text("رمضان كريم", color = Mint, fontSize = 26.sp, fontWeight = FontWeight.Black)
+            Text("RAMADAN MUBARAK", color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Black)
             Text("Ramadan & Islamic calendar", color = fg, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Selected Hijri date · " + hijriDate(selected), color = Muted, fontSize = 12.sp)
+            Text("Selected Hijri date · " + hijriDate(selected, hijriBangla), color = Muted, fontSize = 12.sp)
             Text("Ramadan is the 9th month of the Hijri calendar. Start and end dates depend on local moon sighting.", color = fg, fontSize = 13.sp)
         }
         GlassCard(card, 3) {
@@ -395,11 +390,11 @@ private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String
 
 @Composable
 private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolean, card: Color, fg: Color) {
-    val items = listOf(Triple("English", Icons.Default.CalendarMonth, 0), Triple("বাংলা", Icons.Default.Translate, 1), Triple("Arabic", Icons.Default.Language, 2), Triple("Ramadan", Icons.Default.NightsStay, 3))
+    val items = listOf(Triple("English", Icons.Default.CalendarMonth, 0), Triple("বাংলা", Icons.Default.Translate, 1), Triple("Hijri", Icons.Default.AutoAwesome, 2), Triple("Ramadan", Icons.Default.NightsStay, 3))
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(card).border(1.dp, Color.White.copy(alpha = if (dark) .22f else .65f), RoundedCornerShape(27.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         items.forEach { item ->
             val active = page == item.third
-            val scale by animateFloatAsState(if (active) 1f else .94f, tween(220, easing = FastOutSlowInEasing), label = "nav-scale")
+            val scale by animateFloatAsState(if (active) 1.04f else .92f, spring(dampingRatio = .48f, stiffness = 420f), label = "nav-scale")
             Column(Modifier.weight(1f).scale(scale).clip(RoundedCornerShape(20.dp)).background(if (active) Brush.linearGradient(listOf(Mint.copy(alpha = .95f), Violet.copy(alpha = .9f))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(item.third) }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Icon(item.second, null, tint = if (active) Ink else fg, modifier = Modifier.size(19.dp))
                 Text(item.first, color = if (active) Ink else fg, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
@@ -422,7 +417,6 @@ private fun SettingsSection(title: String, icon: androidx.compose.ui.graphics.ve
     Column(modifier.clip(RoundedCornerShape(17.dp)).background(color).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(17.dp)).padding(10.dp)) { Text(label, color = Muted, fontSize = 9.sp); Text(value, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 private fun bn(value: Int) = value.toString().map { "০১২৩৪৫৬৭৮৯"[it.digitToInt()] }.joinToString("")
-private fun arabicDigits(value: Int) = value.toString().map { "٠١٢٣٤٥٦٧٨٩"[it.digitToInt()] }.joinToString("")
 private fun banglaDate(date: LocalDate): String {
     val start = if (date >= LocalDate.of(date.year, 4, 14)) LocalDate.of(date.year, 4, 14) else LocalDate.of(date.year - 1, 4, 14)
     val names = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
@@ -440,12 +434,22 @@ private fun banglaMonthTitle(date: LocalDate): String {
     val offset = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(start), YearMonth.from(date)).toInt()
     return names[Math.floorMod(offset, 12)] + " " + bn(if (date >= LocalDate.of(date.year, 4, 14)) date.year - 593 else date.year - 594)
 }
-private fun hijriDate(date: LocalDate): String = try {
-    val fmt = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH).withChronology(java.time.chrono.HijrahChronology.INSTANCE)
-    fmt.format(HijrahDate.from(date)) + " AH"
+private fun hijriDate(date: LocalDate, bangla: Boolean = false): String = try {
+    val h = HijrahDate.from(date)
+    val day = h.get(java.time.temporal.ChronoField.DAY_OF_MONTH)
+    val month = h.get(java.time.temporal.ChronoField.MONTH_OF_YEAR)
+    val year = h.get(java.time.temporal.ChronoField.YEAR)
+    val en = listOf("Muharram","Safar","Rabi al-Awwal","Rabi al-Thani","Jumada al-Ula","Jumada al-Akhirah","Rajab","Sha'ban","Ramadan","Shawwal","Dhu al-Qadah","Dhu al-Hijjah")
+    val bnNames = listOf("মুহররম","সফর","রবিউল আউয়াল","রবিউস সানি","জমাদিউল আউয়াল","জমাদিউস সানি","রজব","শাবান","রমজান","শাওয়াল","জিলকদ","জিলহজ")
+    if (bangla) bn(day) + " " + bnNames[month - 1] + " " + bn(year) + " হিজরি" else "$day ${en[month - 1]} $year AH"
 } catch (_: Exception) { "Hijri date unavailable" }
-private fun hijriMonthTitle(date: LocalDate): String = try {
-    DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH).withChronology(java.time.chrono.HijrahChronology.INSTANCE).format(HijrahDate.from(date)) + " AH"
+private fun hijriMonthTitle(date: LocalDate, bangla: Boolean = false): String = try {
+    val h = HijrahDate.from(date)
+    val month = h.get(java.time.temporal.ChronoField.MONTH_OF_YEAR)
+    val year = h.get(java.time.temporal.ChronoField.YEAR)
+    val en = listOf("Muharram","Safar","Rabi al-Awwal","Rabi al-Thani","Jumada al-Ula","Jumada al-Akhirah","Rajab","Sha'ban","Ramadan","Shawwal","Dhu al-Qadah","Dhu al-Hijjah")
+    val bnNames = listOf("মুহররম","সফর","রবিউল আউয়াল","রবিউস সানি","জমাদিউল আউয়াল","জমাদিউস সানি","রজব","শাবান","রমজান","শাওয়াল","জিলকদ","জিলহজ")
+    if (bangla) bnNames[month - 1] + " " + bn(year) + " হিজরি" else "${en[month - 1]} $year AH"
 } catch (_: Exception) { "Hijri calendar" }
 private fun loadEvents(p: android.content.SharedPreferences): List<AioEvent> = try {
     val a = JSONArray(p.getString("events", "[]"))
