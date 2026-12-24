@@ -2,8 +2,7 @@ package com.orion.aio_calendar
 
 import android.Manifest
 import android.app.DownloadManager
-import android.content.BroadcastReceiver
-import android.content.IntentFilter
+import android.location.LocationManager
 import android.provider.Settings
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -71,46 +70,38 @@ import java.time.YearMonth
 import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.security.MessageDigest
 
-private val Ink = Color(0xFF080B12)
-private val Mint = Color(0xFF91E8D3)
-private val Violet = Color(0xFFB8A5FF)
-private val Muted = Color(0xFF98A5B6)
+private val Ink = Color(0xFF101719)
+private val Mint = Color(0xFFB7C8BB)
+private val Violet = Color(0xFF9BAFA4)
+private val Muted = Color(0xFF9AA8A4)
 private const val RELEASE_API = "https://api.github.com/repos/MahmudUday/aio-calendar/releases/latest"
-private data class AppRelease(val version: String, val tag: String, val notes: String, val apkUrl: String)
+private data class AppRelease(val version: String, val tag: String, val notes: String, val apkUrl: String, val sha256: String)
+private data class RamadanDay(val day: Int, val date: LocalDate, val sehri: String, val fajr: String, val iftar: String)
 
 class MainActivity : ComponentActivity() {
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    private val downloadReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-            val prefs = getSharedPreferences("aio_local", Context.MODE_PRIVATE)
-            if (id != prefs.getLong("update_download_id", -1L)) return
-            prefs.edit().remove("update_download_id").apply()
-            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val uri = manager.getUriForDownloadedFile(id) ?: return
-            val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            try { startActivity(install) } catch (_: Exception) {
-                android.widget.Toast.makeText(context, "Open Downloads and tap the APK to install.", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("aio_events", "AIO Calendar reminders", NotificationManager.IMPORTANCE_DEFAULT))
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(downloadReceiver, filter)
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent { AioApp() }
-    }
-    override fun onDestroy() {
-        try { unregisterReceiver(downloadReceiver) } catch (_: Exception) {}
-        super.onDestroy()
     }
 }
 private data class AioEvent(val id: Long, val date: String, val title: String, val note: String)
 private data class BangladeshHoliday(val date: LocalDate, val title: String, val kind: String)
+private val cumillaRamadan2027: List<RamadanDay> = listOf(
+"5:14|5:18|5:49","5:13|5:18|5:50","5:13|5:17|5:51","5:13|5:17|5:51","5:12|5:16|5:52",
+"5:11|5:16|5:53","5:11|5:15|5:53","5:10|5:14|5:54","5:10|5:14|5:54","5:09|5:13|5:55",
+"5:09|5:13|5:55","5:08|5:12|5:56","5:07|5:11|5:56","5:07|5:11|5:57","5:06|5:10|5:57",
+"5:05|5:09|5:58","5:04|5:08|5:59","5:04|5:08|5:59","5:03|5:07|6:00","5:02|5:06|6:00",
+"5:01|5:05|6:00","5:00|5:04|6:01","5:00|5:04|6:01","4:59|5:03|6:02","4:58|5:02|6:02",
+"4:57|5:01|6:03","4:56|5:00|6:03","4:55|4:59|6:04","4:54|4:58|6:04","4:54|4:57|6:05"
+).mapIndexed { index, value ->
+    val times = value.split("|")
+    RamadanDay(index + 1, LocalDate.of(2027, 2, 9).plusDays(index.toLong()), times[0], times[1], times[2])
+}
 private fun bangladeshHolidays(year: Int): List<BangladeshHoliday> {
  val rows = when (year) {
   2026 -> listOf("2026-02-04|Shab-e-Barat|Executive", "2026-02-21|Shaheed Day & International Mother Language Day|General", "2026-03-17|Shab-e-Qadr|Executive", "2026-03-18|Additional public holiday|Executive", "2026-03-19|Eid-ul-Fitr holiday|Executive", "2026-03-20|Jumatul Bida|General", "2026-03-21|Eid-ul-Fitr|General", "2026-03-22|Eid-ul-Fitr holiday|Executive", "2026-03-23|Eid-ul-Fitr holiday|Executive", "2026-03-26|Independence & National Day|General", "2026-04-14|Bangla New Year|Executive", "2026-05-01|May Day & Buddha Purnima|General", "2026-05-26|Eid-ul-Azha holiday|Executive", "2026-05-27|Eid-ul-Azha holiday|Executive", "2026-05-28|Eid-ul-Azha|General", "2026-05-29|Eid-ul-Azha holiday|Executive", "2026-05-30|Eid-ul-Azha holiday|Executive", "2026-05-31|Eid-ul-Azha holiday|Executive", "2026-06-26|Ashura|Executive", "2026-08-05|July Mass Uprising Day|General", "2026-08-26|Eid-e-Miladunnabi|General", "2026-09-04|Janmashtami|General", "2026-10-20|Maha Nabami|Executive", "2026-10-21|Bijoya Dashami|General", "2026-10-22|Durga Puja additional holiday|Executive", "2026-11-07|National Revolution & Solidarity Day|General", "2026-12-16|Victory Day|General", "2026-12-25|Christmas Day|General")
@@ -188,14 +179,19 @@ private fun AioApp() {
     var showAdd by remember { mutableStateOf(false) }
     var showEvents by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showWelcome by remember { mutableStateOf(!prefs.getBoolean("welcome_seen", false)) }
+    var showWelcome by remember { mutableStateOf(true) }
     var title by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var editingEventId by remember { mutableStateOf<Long?>(null) }
     var eventSearch by remember { mutableStateOf("") }
     var sync by remember { mutableStateOf(prefs.getString("sync", "Offline-ready") ?: "Offline-ready") }
     var prayer by remember { mutableStateOf(prefs.getString("prayer", "Refresh for prayer times") ?: "") }
-    var prayerCity by remember { mutableStateOf(prefs.getString("prayer_city", "Dhaka") ?: "Dhaka") }
+    var prayerCity by remember { mutableStateOf(prefs.getString("prayer_city", "Cumilla") ?: "Cumilla") }
+    var currentLat by remember { mutableStateOf(prefs.getString("current_lat", "")?.toDoubleOrNull()) }
+    var currentLon by remember { mutableStateOf(prefs.getString("current_lon", "")?.toDoubleOrNull()) }
+    var locationLabel by remember { mutableStateOf(if (prefs.getString("current_lat", "").orEmpty().isNotBlank()) "Current location" else "Cumilla") }
+    var ramadanRows by remember { mutableStateOf(cumillaRamadan2027) }
+    var ramadanSource by remember { mutableStateOf("Islamic Foundation Bangladesh · Cumilla district timetable") }
     var holidays by remember { mutableStateOf(prefs.getString("holidays", "Holiday data not refreshed") ?: "") }
     var updateStatus by remember { mutableStateOf("Ready to check for a new version.") }
     var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
@@ -203,6 +199,38 @@ private fun AioApp() {
     var showUpdateDialog by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(-1f) }
     var downloadMessage by remember { mutableStateOf("") }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val allowed = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (allowed) {
+            val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val location = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+                .mapNotNull { provider -> runCatching { manager.getLastKnownLocation(provider) }.getOrNull() }
+                .maxByOrNull { it.time }
+            if (location != null) {
+                currentLat = location.latitude; currentLon = location.longitude
+                locationLabel = "Current location"
+                prefs.edit().putString("current_lat", location.latitude.toString()).putString("current_lon", location.longitude.toString()).apply()
+                scope.launch {
+                    sync = "Updating for your current location…"
+                    val data = refreshOnline(prayerCity, location.latitude, location.longitude)
+                    prayer = data.first; holidays = data.second; sync = "Location-based prayer times updated"
+                    prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply()
+                }
+            } else android.widget.Toast.makeText(context, "Location is enabled, but no recent fix is available. Turn on device location and try again.", android.widget.Toast.LENGTH_LONG).show()
+        } else android.widget.Toast.makeText(context, "Location permission was not granted. Cumilla remains the default.", android.widget.Toast.LENGTH_LONG).show()
+    }
+    LaunchedEffect(prayerCity, currentLat, currentLon) {
+        if (currentLat != null && currentLon != null) {
+            val rows = loadRamadanCalendar(currentLat, currentLon, null)
+            if (rows.isNotEmpty()) { ramadanRows = rows; ramadanSource = "Current location · calculated schedule estimate" }
+        } else if (prayerCity == "Cumilla") {
+            ramadanRows = cumillaRamadan2027
+            ramadanSource = "Islamic Foundation Bangladesh · Cumilla district timetable"
+        } else {
+            val rows = loadRamadanCalendar(null, null, prayerCity)
+            if (rows.isNotEmpty()) { ramadanRows = rows; ramadanSource = prayerCity + " · calculated schedule estimate" }
+        }
+    }
     LaunchedEffect(Unit) {
         if (autoUpdate) {
             updateBusy = true
@@ -216,21 +244,24 @@ private fun AioApp() {
             else updateStatus = "Could not reach the public update feed. Check your internet connection."
         }
         if (sync == "Offline-ready") {
-            val data = refreshOnline(prayerCity)
+            val data = refreshOnline(prayerCity, currentLat, currentLon)
             prayer = data.first; holidays = data.second
             sync = "Updated · cached for offline"
             prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply()
         }
     }
     val fg = if (dark) Color(0xFFF0F4FA) else Color(0xFF202A38)
-    val card = if (dark) Color(0xCC182333) else Color(0xDFFFFFFF)
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF182333)) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF1A2B40), Ink, Color(0xFF171321)) else listOf(Color(0xFFE5F0F1), Color(0xFFF8F9FC), Color(0xFFEDEBFA))))) {
+    val card = if (dark) Color(0xC9212D30) else Color(0xDDFCFBF7)
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF202B2C)) else lightColorScheme(primary = Color(0xFF526F62), secondary = Color(0xFF7B8D82, surface = Color(0xFFFFFCF6))) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF263334), Ink, Color(0xFF121A1A)) else listOf(Color(0xFFECEFE9), Color(0xFFFAF9F4), Color(0xFFE7EAE3))))) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 17.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("AIO CALENDAR", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-                        Text(listOf("ENGLISH CALENDAR", "বাংলা ক্যালেন্ডার", "HIJRI CALENDAR", "RAMADAN & ISLAMIC").getOrElse(page) { "CALENDAR" }, color = Muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                        val headerScale by animateFloatAsState(if (page == 3) 1.025f else 1f, tween(650), label = "header-emphasis")
+                        Text("AIO CALENDAR", color = fg, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.1.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, modifier = Modifier.scale(headerScale))
+                        AnimatedContent(targetState = page, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "header-subtitle") { active ->
+                            Text(listOf("ENGLISH CALENDAR", "বাংলা ক্যালেন্ডার", "HIJRI CALENDAR", "RAMADAN & ISLAMIC").getOrElse(active) { "CALENDAR" }, color = Muted, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
+                        }
                     }
                     IconButton(onClick = { showEvents = true }) { Icon(Icons.Default.EventNote, "Events", tint = fg) }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings", tint = fg) }
@@ -243,7 +274,7 @@ private fun AioApp() {
                     label = "calendar-page") { active ->
                     when (active) {
                         0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it; month = YearMonth.from(it) }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics, showGovtHolidays, hijriOffset)
-                        else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা", prayerCity, hijriOffset)
+                        else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা", locationLabel, hijriOffset, ramadanRows, ramadanSource)
                     }
                 }
                 }
@@ -271,7 +302,7 @@ private fun AioApp() {
             if (latestRelease!!.notes.isNotBlank()) Text(latestRelease!!.notes.take(700), color = Muted, fontSize = 12.sp)
             Text("Your personal events stay on this device.", color = Muted, fontSize = 11.sp)
         } },
-        confirmButton = { Button(onClick = { showUpdateDialog = false; startApkDownload(context, latestRelease!!.apkUrl) { id ->
+        confirmButton = { Button(onClick = { showUpdateDialog = false; startApkDownload(context, latestRelease!!.apkUrl, latestRelease!!.sha256) { id ->
             downloadProgress = 0f
             downloadMessage = "Preparing update download…"
             scope.launch { monitorApkDownload(context, id) { progress, message -> downloadProgress = progress; downloadMessage = message } }
@@ -281,8 +312,8 @@ private fun AioApp() {
     if (showWelcome) AlertDialog(
         onDismissRequest = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply(); if (latestRelease != null && compareVersions(latestRelease!!.version, BuildConfig.VERSION_NAME) > 0) showUpdateDialog = true },
         icon = { Icon(Icons.Default.CalendarMonth, null, tint = Mint, modifier = Modifier.size(38.dp)) },
-        title = { Text("Welcome to AIO Calendar", fontWeight = FontWeight.Black) },
-        text = { Text("Four calendars. One beautiful space. English, Bangla, Hijri and Ramadan — with your personal events saved privately on this device.") },
+        title = { Text("Assalamu Alaikum", fontWeight = FontWeight.Black, color = Mint) },
+        text = { Text("Welcome to AIO CALENDAR. Your everyday companion for English, Bangla, Hijri and Ramadan dates. May Allah fill your days with barakah, peace and goodness. Your personal events stay private on this device.") },
         confirmButton = { Button(onClick = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply(); if (latestRelease != null && compareVersions(latestRelease!!.version, BuildConfig.VERSION_NAME) > 0) showUpdateDialog = true }) { Text("Let's begin") } }
     )
     if (showAdd) AlertDialog(onDismissRequest = { showAdd = false; editingEventId = null; title = ""; note = "" }, title = { Text((if (editingEventId == null) "Add event · " else "Edit event · ") + selected.toString()) }, text = {
@@ -306,7 +337,7 @@ private fun AioApp() {
     }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; editingEventId = null; title = ""; note = ""; showAdd = true }) { Text("Add event") } })
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF182333)) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
     if (showSettings) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF101A28), Ink, Color(0xFF171321)) else listOf(Color(0xFFE5F0F1), Color(0xFFF8F9FC), Color(0xFFEDEBFA)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF263334), Ink, Color(0xFF121A1A)) else listOf(Color(0xFFECEFE9), Color(0xFFFAF9F4), Color(0xFFE7EAE3)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("PERSONALISE YOUR SPACE", color = Mint, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
@@ -318,7 +349,7 @@ private fun AioApp() {
             Spacer(Modifier.height(12.dp))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsSection("Appearance & interaction", Icons.Default.Palette) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Dark glass theme", fontWeight = FontWeight.SemiBold, color = fg); Text("Midnight glass with mint and violet accents", color = Muted, fontSize = 10.sp) }; Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Dark glass theme", fontWeight = FontWeight.SemiBold, color = fg); Text("Refined graphite, sage and warm neutral accents", color = Muted, fontSize = 10.sp) }; Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Compact calendar", fontWeight = FontWeight.SemiBold, color = fg); Text("Reduce spacing in date cells", color = Muted, fontSize = 10.sp) }; Switch(compactCalendar, { compactCalendar = it; prefs.edit().putBoolean("compact_calendar", it).apply() }) }
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Touch haptics", fontWeight = FontWeight.SemiBold, color = fg); Text("Subtle feedback on date selection", color = Muted, fontSize = 10.sp) }; Switch(haptics, { haptics = it; prefs.edit().putBoolean("haptics", it).apply() }) }
                 }
@@ -343,12 +374,23 @@ private fun AioApp() {
                     Text("Official 2026–2027 general and executive dates are included. Moon-sighting dates may change.", color = Muted, fontSize = 10.sp)
                 }
                 SettingsSection("Prayer time location", Icons.Default.LocationOn) {
-                    Text("Choose the nearest city for calculated prayer times. Confirm Sehri and Iftar with your local mosque.", color = Muted, fontSize = 10.sp)
+                    Text("Use your device location for local prayer calculations. If permission is denied, Cumilla remains the default. Confirm religious timings with your local mosque.", color = Muted, fontSize = 10.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.MyLocation, null); Text(if (currentLat != null) " Refresh location" else " Use my location")
+                        }
+                        OutlinedButton(onClick = {
+                            currentLat = null; currentLon = null; prayerCity = "Cumilla"; locationLabel = "Cumilla"
+                            prefs.edit().remove("current_lat").remove("current_lon").putString("prayer_city", "Cumilla").apply()
+                            scope.launch { val data = refreshOnline("Cumilla"); prayer = data.first; holidays = data.second; sync = "Cumilla timings refreshed"; prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply() }
+                        }, modifier = Modifier.weight(1f)) { Text("Default · Cumilla") }
+                    }
+                    Text("Prayer location · " + locationLabel, color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Dhaka", "Savar", "Chattogram").forEach { city ->
                             FilterChip(selected = prayerCity == city, onClick = {
-                                prayerCity = city
-                                prefs.edit().putString("prayer_city", city).apply()
+                                prayerCity = city; currentLat = null; currentLon = null; locationLabel = city
+                                prefs.edit().remove("current_lat").remove("current_lon").putString("prayer_city", city).apply()
                                 scope.launch {
                                     sync = "Refreshing prayer times for " + city + "…"
                                     val data = refreshOnline(city)
@@ -362,8 +404,8 @@ private fun AioApp() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Cumilla", "Feni", "Sylhet").forEach { city ->
                             FilterChip(selected = prayerCity == city, onClick = {
-                                prayerCity = city
-                                prefs.edit().putString("prayer_city", city).apply()
+                                prayerCity = city; currentLat = null; currentLon = null; locationLabel = city
+                                prefs.edit().remove("current_lat").remove("current_lon").putString("prayer_city", city).apply()
                                 scope.launch {
                                     sync = "Refreshing prayer times for " + city + "…"
                                     val data = refreshOnline(city)
@@ -407,7 +449,7 @@ private fun AioApp() {
                         }
                     }, modifier = Modifier.fillMaxWidth(), enabled = !updateBusy) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Check for updates") }
                     latestRelease?.takeIf { compareVersions(it.version, BuildConfig.VERSION_NAME) > 0 }?.let { release ->
-                        OutlinedButton(onClick = { startApkDownload(context, release.apkUrl) { id ->
+                        OutlinedButton(onClick = { startApkDownload(context, release.apkUrl, release.sha256) { id ->
                             downloadProgress = 0f
                             downloadMessage = "Preparing update download…"
                             scope.launch { monitorApkDownload(context, id) { progress, message -> downloadProgress = progress; downloadMessage = message } }
@@ -423,11 +465,11 @@ private fun AioApp() {
                     }
                 }
                 SettingsSection("What's new · v" + BuildConfig.VERSION_NAME, Icons.Default.History) {
-                    Text("• Independent Bangla month grid and corrected date calculations", color = fg, fontSize = 11.sp)
-                    Text("• Hijri adjustment for local moon-sighting differences", color = fg, fontSize = 11.sp)
-                    Text("• Edit personal events and receive local event-day reminders", color = fg, fontSize = 11.sp)
-                    Text("• Versioned JSON backup and ICS calendar export", color = fg, fontSize = 11.sp)
-                    Text("• Bangladesh prayer-time city selection and improved theme handling", color = fg, fontSize = 11.sp)
+                    Text("• 2027 Ramadan calendar with daily Sehri, Fajr and Iftar times", color = fg, fontSize = 11.sp)
+                    Text("• Optional current-location prayer calculations with Cumilla fallback", color = fg, fontSize = 11.sp)
+                    Text("• Refined calendar visuals, typography and translucent navigation", color = fg, fontSize = 11.sp)
+                    Text("• Safer updater with download verification and background installer hand-off", color = fg, fontSize = 11.sp)
+                    Text("• Assalamu Alaikum welcome on each app launch", color = fg, fontSize = 11.sp)
                 }
                 SettingsSection("About AIO Calendar", Icons.Default.Info) {
                     Text("AIO CALENDAR · v" + BuildConfig.VERSION_NAME, color = fg, fontWeight = FontWeight.Bold)
@@ -519,18 +561,40 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
 }
 
 @Composable
-private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate, hijriBangla: Boolean, prayerCity: String, hijriOffset: Int) {
+private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate, hijriBangla: Boolean, prayerCity: String, hijriOffset: Int, schedule: List<RamadanDay>, scheduleSource: String) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard(card, 3) {
-            Text("RAMADAN MUBARAK", color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Black)
-            Text("Ramadan & Islamic calendar", color = fg, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("RAMADAN 1448 · 2027", color = Mint, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+            Text("Assalamu Alaikum", color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Expected first fast · 9 February 2027 · subject to moon sighting", color = Muted, fontSize = 11.sp)
             Text("Selected Hijri date · " + hijriDate(selected, hijriBangla, hijriOffset), color = Muted, fontSize = 12.sp)
-            Text("Ramadan is the 9th month of the Hijri calendar. Start and end dates depend on local moon sighting.", color = fg, fontSize = 13.sp)
         }
         GlassCard(card, 3) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.NightsStay, null, tint = Mint); Spacer(Modifier.width(8.dp)); Text("Prayer times · " + prayerCity, color = fg, fontWeight = FontWeight.Bold) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.NightsStay, null, tint = Mint); Spacer(Modifier.width(8.dp)); Text("Daily prayer times · " + prayerCity, color = fg, fontWeight = FontWeight.Bold) }
             Text(prayer, color = fg, fontSize = 12.sp)
-            Text("Fajr is the approximate Sehri end and Maghrib is the approximate Iftar time. Confirm both with your local mosque timetable.", color = Muted, fontSize = 11.sp)
+            Text("Follow your local mosque and the official moon-sighting announcement for religious observance.", color = Muted, fontSize = 11.sp)
+        }
+        GlassCard(card, 3) {
+            Text("30-day Sehri & Iftar calendar", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(scheduleSource, color = Muted, fontSize = 10.sp)
+            Spacer(Modifier.height(7.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("DATE", color = Muted, fontSize = 9.sp, modifier = Modifier.weight(1.3f))
+                Text("SEHRI", color = Mint, fontSize = 9.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text("FAJR", color = Muted, fontSize = 9.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text("IFTAR", color = Mint, fontSize = 9.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            }
+            schedule.forEach { row ->
+                val active = selected == row.date
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (active) Mint.copy(alpha = .14f) else Color.Transparent).padding(horizontal = 7.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.day.toString().padStart(2, '0') + " · " + row.date.format(DateTimeFormatter.ofPattern("dd MMM")), color = if (active) Mint else fg, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1.3f))
+                    Text(row.sehri, color = fg, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    Text(row.fajr, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    Text(row.iftar, color = fg, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                }
+                Divider(color = Muted.copy(alpha = .12f))
+            }
+            Text("Expected date range: 9 February – 10 March 2027. The 30th fast is only observed if Ramadan completes 30 days.", color = Muted, fontSize = 10.sp)
         }
         GlassCard(card, 3) {
             Text("Bangladesh public holidays", color = fg, fontWeight = FontWeight.Bold)
@@ -538,7 +602,7 @@ private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String
         }
         GlassCard(card, 3) {
             Text("Offline ready", color = fg, fontWeight = FontWeight.Bold)
-            Text("Your saved personal events remain available without internet.", color = Muted, fontSize = 12.sp)
+            Text("Your saved personal events and the Cumilla Ramadan timetable remain available without internet.", color = Muted, fontSize = 12.sp)
         }
     }
 }
@@ -546,7 +610,7 @@ private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String
 @Composable
 private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolean, card: Color, fg: Color) {
     val items = listOf(Triple("English", Icons.Default.CalendarMonth, 0), Triple("বাংলা", Icons.Default.Translate, 1), Triple("Hijri", Icons.Default.AutoAwesome, 2), Triple("Ramadan", Icons.Default.NightsStay, 3))
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(card).border(1.dp, Color.White.copy(alpha = if (dark) .22f else .65f), RoundedCornerShape(27.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(if (dark) Color(0xB9233031) else Color(0xDDFCFBF7)).border(1.dp, Color.White.copy(alpha = if (dark) .20f else .85f), RoundedCornerShape(27.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         items.forEach { item ->
             val active = page == item.third
             val scale by animateFloatAsState(if (active) 1.04f else .92f, spring(dampingRatio = .48f, stiffness = 420f), label = "nav-scale")
@@ -654,18 +718,19 @@ private suspend fun checkLatestRelease(): AppRelease? = withContext(Dispatchers.
             val json = JSONObject(response.body?.string() ?: "{}")
             val assets = json.optJSONArray("assets") ?: JSONArray()
             var apk: String? = null
+            var sha256 = ""
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
-                if (asset.optString("name").endsWith(".apk")) { apk = asset.optString("browser_download_url"); break }
+                if (asset.optString("name").endsWith(".apk")) { apk = asset.optString("browser_download_url"); sha256 = asset.optString("digest").removePrefix("sha256:"); break }
             }
             if (apk.isNullOrBlank()) null else {
                 val tag = json.optString("tag_name")
-                AppRelease(tag.removePrefix("v"), tag, json.optString("body"), apk!!)
+                AppRelease(tag.removePrefix("v"), tag, json.optString("body"), apk!!, sha256)
             }
         }
     } catch (_: Exception) { null }
 }
-private fun startApkDownload(context: Context, url: String, onStarted: (Long) -> Unit = {}) {
+private fun startApkDownload(context: Context, url: String, sha256: String = "", onStarted: (Long) -> Unit = {}) {
     try {
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
             val permissionIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -675,13 +740,15 @@ private fun startApkDownload(context: Context, url: String, onStarted: (Long) ->
         }
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle("AIO Calendar update")
-            .setDescription("Downloading update APK")
+            .setDescription("Downloading verified AIO Calendar update")
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(false)
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "AIO-CALENDAR-update-" + System.currentTimeMillis() + ".apk")
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val downloadId = manager.enqueue(request)
-        context.getSharedPreferences("aio_local", Context.MODE_PRIVATE).edit().putLong("update_download_id", downloadId).apply()
+        context.getSharedPreferences("aio_local", Context.MODE_PRIVATE).edit().putLong("update_download_id", downloadId).putString("update_sha256", sha256).apply()
         onStarted(downloadId)
         android.widget.Toast.makeText(context, "Downloading update. The installer will open when download completes.", android.widget.Toast.LENGTH_LONG).show()
     } catch (_: Exception) {
@@ -707,12 +774,13 @@ private suspend fun monitorApkDownload(context: Context, id: Long, onUpdate: (Fl
         if (!finished) kotlinx.coroutines.delay(450)
     }
 }
-private suspend fun refreshOnline(city: String = "Dhaka"): Pair<String, String> = withContext(Dispatchers.IO) {
+private suspend fun refreshOnline(city: String = "Cumilla", latitude: Double? = null, longitude: Double? = null): Pair<String, String> = withContext(Dispatchers.IO) {
     val client = OkHttpClient()
     var prayerText = "Prayer times unavailable. Refresh when online."
     var holidayText = "Bangladesh holiday data unavailable."
     try {
-        val req = Request.Builder().url("https://api.aladhan.com/v1/timingsByCity?city=" + java.net.URLEncoder.encode(city, "UTF-8") + "&country=Bangladesh&method=1").build()
+        val prayerUrl = if (latitude != null && longitude != null) "https://api.aladhan.com/v1/timings/" + LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy")) + "?latitude=" + latitude + "&longitude=" + longitude + "&method=1" else "https://api.aladhan.com/v1/timingsByCity?city=" + java.net.URLEncoder.encode(city, "UTF-8") + "&country=Bangladesh&method=1"
+        val req = Request.Builder().url(prayerUrl).build()
         client.newCall(req).execute().use { response ->
             if (response.isSuccessful) {
                 val t = JSONObject(response.body?.string() ?: "{}").getJSONObject("data").getJSONObject("timings")
@@ -726,4 +794,78 @@ private suspend fun refreshOnline(city: String = "Dhaka"): Pair<String, String> 
         client.newCall(req).execute().use { if (it.isSuccessful) holidayText = "Bangladesh public holiday list checked for " + year }
     } catch (_: Exception) {}
     prayerText to holidayText
+}
+private suspend fun loadRamadanCalendar(latitude: Double?, longitude: Double?, city: String?): List<RamadanDay> = withContext(Dispatchers.IO) {
+    try {
+        val client = OkHttpClient()
+        val results = mutableListOf<RamadanDay>()
+        for (month in listOf(2, 3)) {
+            val url = if (latitude != null && longitude != null) {
+                "https://api.aladhan.com/v1/calendar/2027/" + month + "?latitude=" + latitude + "&longitude=" + longitude + "&method=1"
+            } else {
+                "https://api.aladhan.com/v1/calendarByCity/2027/" + month + "?city=" + java.net.URLEncoder.encode(city ?: "Cumilla", "UTF-8") + "&country=Bangladesh&method=1"
+            }
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (response.isSuccessful) {
+                    val days = JSONObject(response.body?.string() ?: "{}").optJSONArray("data") ?: JSONArray()
+                    for (i in 0 until days.length()) {
+                        val item = days.getJSONObject(i)
+                        val dateText = item.optJSONObject("date")?.optJSONObject("gregorian")?.optString("date").orEmpty()
+                        val date = runCatching { LocalDate.parse(dateText, DateTimeFormatter.ofPattern("dd-MM-yyyy")) }.getOrNull() ?: continue
+                        if (date < LocalDate.of(2027, 2, 9) || date > LocalDate.of(2027, 3, 10)) continue
+                        val timings = item.optJSONObject("timings") ?: continue
+                        fun clean(value: String) = value.substringBefore(" ").trim()
+                        results.add(RamadanDay(results.size + 1, date, clean(timings.optString("Imsak", timings.optString("Fajr"))), clean(timings.optString("Fajr")), clean(timings.optString("Maghrib"))))
+                    }
+                }
+            }
+        }
+        results.sortedBy { it.date }.mapIndexed { index, row -> row.copy(day = index + 1) }
+    } catch (_: Exception) { emptyList() }
+}
+class AioUpdateInstallReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+        val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+        val prefs = context.getSharedPreferences("aio_local", Context.MODE_PRIVATE)
+        if (id < 0 || id != prefs.getLong("update_download_id", -1L)) return
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val status = manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else -1
+        }
+        if (status != DownloadManager.STATUS_SUCCESSFUL) {
+            prefs.edit().remove("update_download_id").remove("update_sha256").apply()
+            android.widget.Toast.makeText(context, "Update download failed. Please retry from Settings.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val uri = manager.getUriForDownloadedFile(id) ?: return
+        val expected = prefs.getString("update_sha256", "").orEmpty()
+        if (expected.isNotBlank()) {
+            val actual = runCatching {
+                val digest = MessageDigest.getInstance("SHA-256")
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val buffer = ByteArray(8192)
+                    while (true) { val count = stream.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+                } ?: throw IllegalStateException("APK stream unavailable")
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }.getOrNull()
+            if (actual == null || !actual.equals(expected, true)) {
+                manager.remove(id)
+                prefs.edit().remove("update_download_id").remove("update_sha256").apply()
+                android.widget.Toast.makeText(context, "APK verification failed. The file was not opened.", android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+        prefs.edit().remove("update_download_id").remove("update_sha256").apply()
+        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+            android.widget.Toast.makeText(context, "Allow AIO Calendar to install updates, then download again from Settings.", android.widget.Toast.LENGTH_LONG).show()
+            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { context.startActivity(install) } catch (_: Exception) {
+            android.widget.Toast.makeText(context, "Open Downloads and tap the verified APK to install.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
 }
