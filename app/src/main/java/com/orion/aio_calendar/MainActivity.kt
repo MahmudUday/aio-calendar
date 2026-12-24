@@ -242,7 +242,7 @@ private fun AioApp() {
                     label = "calendar-page") { active ->
                     when (active) {
                         0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it; month = YearMonth.from(it) }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics, showGovtHolidays, hijriOffset)
-                        else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা", prayerCity)
+                        else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা", prayerCity, hijriOffset)
                     }
                 }
                 }
@@ -513,12 +513,12 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
 }
 
 @Composable
-private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate, hijriBangla: Boolean, prayerCity: String) {
+private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate, hijriBangla: Boolean, prayerCity: String, hijriOffset: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard(card, 3) {
             Text("RAMADAN MUBARAK", color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Black)
             Text("Ramadan & Islamic calendar", color = fg, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Selected Hijri date · " + hijriDate(selected, hijriBangla), color = Muted, fontSize = 12.sp)
+            Text("Selected Hijri date · " + hijriDate(selected, hijriBangla, hijriOffset), color = Muted, fontSize = 12.sp)
             Text("Ramadan is the 9th month of the Hijri calendar. Start and end dates depend on local moon sighting.", color = fg, fontSize = 13.sp)
         }
         GlassCard(card, 3) {
