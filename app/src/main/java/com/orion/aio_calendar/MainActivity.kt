@@ -792,10 +792,18 @@ private fun compareVersions(left: String, right: String): Int {
 }
 private suspend fun checkLatestRelease(): AppRelease? = withContext(Dispatchers.IO) {
     try {
-        val request = Request.Builder().url(RELEASE_API).header("Accept", "application/vnd.github+json").build()
+        val request = Request.Builder()
+            .url(RELEASE_API)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "AIO-CALENDAR-Android/" + BuildConfig.VERSION_NAME)
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .get()
+            .build()
         OkHttpClient().newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@withContext null
-            val json = JSONObject(response.body?.string() ?: "{}")
+            val payload = response.body?.string().orEmpty()
+            if (payload.isBlank()) return@withContext null
+            val json = JSONObject(payload)
             val assets = json.optJSONArray("assets") ?: JSONArray()
             var apk: String? = null
             var sha256 = ""
@@ -803,9 +811,9 @@ private suspend fun checkLatestRelease(): AppRelease? = withContext(Dispatchers.
                 val asset = assets.getJSONObject(i)
                 if (asset.optString("name").endsWith(".apk")) { apk = asset.optString("browser_download_url"); sha256 = asset.optString("digest").removePrefix("sha256:"); break }
             }
-            if (apk.isNullOrBlank()) null else {
-                val tag = json.optString("tag_name")
-                AppRelease(tag.removePrefix("v"), tag, json.optString("body"), apk!!, sha256)
+            if (apk.isNullOrBlank() || sha256.isBlank()) null else {
+                val tag = json.optString("tag_name").trim()
+                if (tag.isBlank()) null else AppRelease(tag.removePrefix("v"), tag, json.optString("body"), apk!!, sha256)
             }
         }
     } catch (_: Exception) { null }
