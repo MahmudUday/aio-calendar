@@ -87,7 +87,7 @@ private fun aioColorScheme(dark: Boolean) = if (dark) darkColorScheme(
     outline = Color(0xFF414858), outlineVariant = Color(0xFF303746)
 ) else lightColorScheme(
     primary = Color(0xFF625B88), onPrimary = Color.White,
-    secondary = Color(0xFF777F9D), onSecondary = Color.White,
+    secondary = Color(0xFF514B73), onSecondary = Color.White,
     tertiary = Color(0xFFB4532A), onTertiary = Color.White,
     background = Color(0xFFF3F4F8), onBackground = Color(0xFF202331),
     surface = Color.White, onSurface = Color(0xFF202331),
