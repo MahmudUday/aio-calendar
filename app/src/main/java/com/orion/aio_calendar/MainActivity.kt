@@ -358,7 +358,7 @@ private fun AioApp() {
             }
         }
     }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; editingEventId = null; title = ""; note = ""; showAdd = true }) { Text("Add event") } })
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF182333)) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF202B2C)) else lightColorScheme(primary = Color(0xFF526F62), secondary = Color(0xFF7B8D82), surface = Color(0xFFFFFCF6)), typography = AioTypography) {
     if (showSettings) {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF263334), Ink, Color(0xFF121A1A)) else listOf(Color(0xFFECEFE9), Color(0xFFFAF9F4), Color(0xFFE7EAE3)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
