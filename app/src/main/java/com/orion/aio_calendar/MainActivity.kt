@@ -1,6 +1,7 @@
 package com.orion.aio_calendar
 
 import android.Manifest
+import android.app.Activity
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.location.LocationManager
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,9 +77,23 @@ import java.util.Locale
 import java.security.MessageDigest
 
 private val Ink = Color(0xFF090B11)
-private val Mint = Color(0xFFC8C1FF)
-private val Violet = Color(0xFF9FA9C8)
-private val Muted = Color(0xFF9AA2B4)
+private fun aioColorScheme(dark: Boolean) = if (dark) darkColorScheme(
+    primary = Color(0xFFC8C1FF), onPrimary = Color(0xFF090B11),
+    secondary = Color(0xFF9FA9C8), onSecondary = Color(0xFF10131B),
+    tertiary = Color(0xFFFFB38A), onTertiary = Color(0xFF2A160D),
+    background = Color(0xFF10131B), onBackground = Color(0xFFF2F3FA),
+    surface = Color(0xFF1B1F2A), onSurface = Color(0xFFF2F3FA),
+    surfaceVariant = Color(0xFF252A37), onSurfaceVariant = Color(0xFFB6BDCC),
+    outline = Color(0xFF414858), outlineVariant = Color(0xFF303746)
+) else lightColorScheme(
+    primary = Color(0xFF625B88), onPrimary = Color.White,
+    secondary = Color(0xFF777F9D), onSecondary = Color.White,
+    tertiary = Color(0xFFB4532A), onTertiary = Color.White,
+    background = Color(0xFFF3F4F8), onBackground = Color(0xFF202331),
+    surface = Color.White, onSurface = Color(0xFF202331),
+    surfaceVariant = Color(0xFFEAEAF2), onSurfaceVariant = Color(0xFF5D6678),
+    outline = Color(0xFFB9BAC8), outlineVariant = Color(0xFFDADBE5)
+)
 private val AioTypography = Typography().let { base ->
     base.copy(
         displayLarge = base.displayLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
@@ -275,16 +291,27 @@ private fun AioApp() {
         }
     }
     val fg = if (dark) Color(0xFFF2F3FA) else Color(0xFF202331)
-    val card = if (dark) Color(0xD51B1F2A) else Color(0xEAFBFBFF)
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF1B1F2A)) else lightColorScheme(primary = Color(0xFF69638F), secondary = Color(0xFF858DAA), surface = Color(0xFFFBFBFF)), typography = AioTypography) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF202331), Ink, Color(0xFF10131B)) else listOf(Color(0xFFE9EAF2), Color(0xFFF8F8FC), Color(0xFFE6E8F0))))) {
+    SideEffect {
+        (context as? Activity)?.window?.let { window ->
+            val barColor = if (dark) android.graphics.Color.rgb(16, 19, 27) else android.graphics.Color.rgb(243, 244, 248)
+            window.statusBarColor = barColor
+            window.navigationBarColor = barColor
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+            if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        }
+    }
+    val card = if (dark) Color(0xD51B1F2A) else Color.White
+    MaterialTheme(colorScheme = aioColorScheme(dark), typography = AioTypography) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF202331), Ink, Color(0xFF10131B)) else listOf(Color(0xFFF5F6FA), Color(0xFFEEF0F6), Color(0xFFF8F8FB))))) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 17.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         val headerScale by animateFloatAsState(if (page == 3) 1.025f else 1f, tween(650), label = "header-emphasis")
                         Text("AIO CALENDAR", color = fg, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.1.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, modifier = Modifier.scale(headerScale))
                         AnimatedContent(targetState = page, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "header-subtitle") { active ->
-                            Text(listOf("ENGLISH CALENDAR", "বাংলা ক্যালেন্ডার", "HIJRI CALENDAR", "RAMADAN & ISLAMIC").getOrElse(active) { "CALENDAR" }, color = Muted, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
+                            Text(listOf("ENGLISH CALENDAR", "বাংলা ক্যালেন্ডার", "HIJRI CALENDAR", "RAMADAN & ISLAMIC").getOrElse(active) { "CALENDAR" }, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                     IconButton(onClick = { showEvents = true }) { Icon(Icons.Default.EventNote, "Events", tint = fg) }
@@ -307,13 +334,14 @@ private fun AioApp() {
             }
         }
     }
+    MaterialTheme(colorScheme = aioColorScheme(dark), typography = AioTypography) {
     if (downloadProgress >= 0f) AlertDialog(
         onDismissRequest = { downloadProgress = -1f },
         title = { Text("AIO Calendar update") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(downloadMessage, color = Muted, fontSize = 12.sp)
             LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
-            Text((downloadProgress * 100).toInt().toString() + "%", color = Mint, fontWeight = FontWeight.Bold)
+            Text((downloadProgress * 100).toInt().toString() + "%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         } },
         confirmButton = { TextButton(onClick = { downloadProgress = -1f }) { Text("Hide") } }
     )
@@ -359,7 +387,8 @@ private fun AioApp() {
             }
         }
     }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; editingEventId = null; title = ""; note = ""; showAdd = true }) { Text("Add event") } })
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF1B1F2A)) else lightColorScheme(primary = Color(0xFF69638F), secondary = Color(0xFF858DAA), surface = Color(0xFFFBFBFF)), typography = AioTypography) {
+    }
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = MaterialTheme.colorScheme.secondary, surface = Color(0xFF1B1F2A)) else lightColorScheme(primary = Color(0xFF69638F), secondary = Color(0xFF858DAA), surface = Color(0xFFFBFBFF)), typography = AioTypography) {
     if (showSettings) {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF202331), Ink, Color(0xFF10131B)) else listOf(Color(0xFFE9EAF2), Color(0xFFF8F8FC), Color(0xFFE6E8F0)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -375,10 +404,10 @@ private fun AioApp() {
                 SettingsSection("Appearance & interaction", Icons.Default.Palette) {
                     Text("Choose your preferred appearance", color = Muted, fontSize = 11.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Button(onClick = { dark = true; prefs.edit().putBoolean("dark", true).apply() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = if (dark) Mint else card, contentColor = if (dark) Ink else fg), border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Mint else Muted.copy(alpha = .35f))) {
+                        Button(onClick = { dark = true; prefs.edit().putBoolean("dark", true).apply() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = if (dark) Mint else card, contentColor = if (dark) MaterialTheme.colorScheme.onPrimary else fg), border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Mint else Muted.copy(alpha = .35f))) {
                             Icon(Icons.Default.DarkMode, null); Spacer(Modifier.width(5.dp)); Text("Dark mode")
                         }
-                        Button(onClick = { dark = false; prefs.edit().putBoolean("dark", false).apply() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = if (!dark) Mint else card, contentColor = if (!dark) Ink else fg), border = androidx.compose.foundation.BorderStroke(1.dp, if (!dark) Mint else Muted.copy(alpha = .35f))) {
+                        Button(onClick = { dark = false; prefs.edit().putBoolean("dark", false).apply() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = if (!dark) Mint else card, contentColor = if (!dark) MaterialTheme.colorScheme.onPrimary else fg), border = androidx.compose.foundation.BorderStroke(1.dp, if (!dark) Mint else Muted.copy(alpha = .35f))) {
                             Icon(Icons.Default.LightMode, null); Spacer(Modifier.width(5.dp)); Text("Light mode")
                         }
                     }
@@ -499,9 +528,9 @@ private fun AioApp() {
                 SettingsSection("What's new · v" + BuildConfig.VERSION_NAME, Icons.Default.History) {
                     Text("• 2027 Ramadan calendar with daily Sehri, Fajr and Iftar times", color = fg, fontSize = 11.sp)
                     Text("• Optional current-location prayer calculations with Cumilla fallback", color = fg, fontSize = 11.sp)
-                    Text("• Refined calendar visuals, typography and translucent navigation", color = fg, fontSize = 11.sp)
-                    Text("• Safer updater with download verification and background installer hand-off", color = fg, fontSize = 11.sp)
-                    Text("• Assalamu Alaikum welcome on each app launch", color = fg, fontSize = 11.sp)
+                    Text("• Complete light-theme contrast, surfaces and dialog refinements", color = fg, fontSize = 11.sp)
+                    Text("• Redesigned adaptive launcher icon with improved safe-area fit", color = fg, fontSize = 11.sp)
+                    Text("• Refined theme-aware calendar, Ramadan and settings components", color = fg, fontSize = 11.sp)
                 }
                 SettingsSection("About AIO Calendar", Icons.Default.Info) {
                     Text("AIO CALENDAR · v" + BuildConfig.VERSION_NAME, color = fg, fontWeight = FontWeight.Bold)
@@ -539,7 +568,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                     Text(when (page) { 0 -> "Hijri · " + hijriDate(selected, hijriBangla, hijriOffset); 1 -> "Hijri · " + hijriDate(selected, hijriBangla, hijriOffset); else -> "বাংলা · " + banglaDate(selected) }, color = Muted, fontSize = 10.sp)
                 }
                 Box(Modifier.size(62.dp).shadow(12.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Mint.copy(alpha = .98f), Violet.copy(alpha = .88f)))), contentAlignment = Alignment.Center) {
-                    Text(if (page == 1) banglaDay(selected) else if (page == 2) hijriDayNumber(selected, hijriOffset, hijriBangla) else selected.dayOfMonth.toString(), color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text(if (page == 1) banglaDay(selected) else if (page == 2) hijriDayNumber(selected, hijriOffset, hijriBangla) else selected.dayOfMonth.toString(), color = MaterialTheme.colorScheme.onPrimary, fontSize = 27.sp, fontWeight = FontWeight.Black)
                 }
             }
         }
@@ -596,10 +625,10 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Text(dayNumber, color = if (chosen) Ink else fg, fontWeight = if (chosen || today) FontWeight.ExtraBold else FontWeight.Medium, fontSize = 14.sp)
+                                Text(dayNumber, color = if (chosen) MaterialTheme.colorScheme.onPrimary else fg, fontWeight = if (chosen || today) FontWeight.ExtraBold else FontWeight.Medium, fontSize = 14.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (marked) Box(Modifier.size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
-                                    if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else Color(0xFFFF8A65), CircleShape))
+                                    if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else MaterialTheme.colorScheme.tertiary, CircleShape))
                                 }
                             }
                         }
@@ -626,7 +655,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
         }
         holidays.filter { it.date == selected }.takeIf { it.isNotEmpty() }?.let { dayHolidays ->
             GlassCard(card, page) {
-                Text("Bangladesh government holiday", color = Color(0xFFFFA27D), fontWeight = FontWeight.Bold)
+                Text("Bangladesh government holiday", color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
                 dayHolidays.forEach { holiday -> Text(holiday.title + " · " + holiday.kind, color = fg, fontSize = 12.sp) }
             }
         }
@@ -686,12 +715,12 @@ private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String
 @Composable
 private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolean, card: Color, fg: Color) {
     val items = listOf(Triple("English", Icons.Default.CalendarMonth, 0), Triple("বাংলা", Icons.Default.Translate, 1), Triple("Hijri", Icons.Default.AutoAwesome, 2), Triple("Ramadan", Icons.Default.NightsStay, 3))
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(if (dark) Color(0xC21A1E29) else Color(0xEAFBFBFF)).border(1.dp, Color.White.copy(alpha = if (dark) .20f else .85f), RoundedCornerShape(27.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(if (dark) Color(0xC21A1E29) else MaterialTheme.colorScheme.surface.copy(alpha = .97f)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(27.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         items.forEach { item ->
             val active = page == item.third
             val scale by animateFloatAsState(if (active) 1.04f else .92f, spring(dampingRatio = .48f, stiffness = 420f), label = "nav-scale")
             Column(Modifier.weight(1f).scale(scale).clip(RoundedCornerShape(20.dp)).background(if (active) Brush.linearGradient(listOf(Mint.copy(alpha = .95f), Violet.copy(alpha = .9f))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(item.third) }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(item.second, null, tint = if (active) Ink else fg, modifier = Modifier.size(19.dp))
+                Icon(item.second, null, tint = if (active) MaterialTheme.colorScheme.onPrimary else fg, modifier = Modifier.size(19.dp))
                 Text(item.first, color = if (active) Ink else fg, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
             }
         }
@@ -700,16 +729,16 @@ private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolea
 
 @Composable
 private fun SettingsSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().shadow(7.dp, RoundedCornerShape(19.dp)).clip(RoundedCornerShape(19.dp)).background(Color(0x18FFFFFF)).border(1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxWidth().shadow(7.dp, RoundedCornerShape(19.dp)).clip(RoundedCornerShape(19.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = Mint, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(title, fontWeight = FontWeight.Bold, color = Mint) }
         content()
     }
 }
 @Composable private fun GlassCard(color: Color, page: Int, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(color.copy(alpha = .99f), color))).border(1.dp, Color.White.copy(alpha = .17f), RoundedCornerShape(24.dp)).padding(16.dp).animateContentSize(), content = content)
+    Column(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(color.copy(alpha = .99f), color))).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp)).padding(16.dp).animateContentSize(), content = content)
 }
 @Composable private fun DateTile(label: String, value: String, color: Color, fg: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(17.dp)).background(color).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(17.dp)).padding(10.dp)) { Text(label, color = Muted, fontSize = 9.sp); Text(value, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    Column(modifier.clip(RoundedCornerShape(17.dp)).background(color).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(17.dp)).padding(10.dp)) { Text(label, color = Muted, fontSize = 9.sp); Text(value, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 private fun bn(value: Int) = value.toString().map { "০১২৩৪৫৬৭৮৯"[it.digitToInt()] }.joinToString("")
 private fun hijriDayNumber(date: LocalDate, adjustment: Int, bangla: Boolean): String {
