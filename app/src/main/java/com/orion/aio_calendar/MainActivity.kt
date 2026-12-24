@@ -416,6 +416,13 @@ private fun AioApp() {
                         OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MahmudUday"))) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Code, null); Text(" GitHub") }
                     }
                 }
+                SettingsSection("What's new · v" + BuildConfig.VERSION_NAME, Icons.Default.History) {
+                    Text("• Independent Bangla month grid and corrected date calculations", color = fg, fontSize = 11.sp)
+                    Text("• Hijri adjustment for local moon-sighting differences", color = fg, fontSize = 11.sp)
+                    Text("• Edit personal events and receive local event-day reminders", color = fg, fontSize = 11.sp)
+                    Text("• Versioned JSON backup and ICS calendar export", color = fg, fontSize = 11.sp)
+                    Text("• Bangladesh prayer-time city selection and improved theme handling", color = fg, fontSize = 11.sp)
+                }
                 SettingsSection("About AIO Calendar", Icons.Default.Info) {
                     Text("AIO CALENDAR · v" + BuildConfig.VERSION_NAME, color = fg, fontWeight = FontWeight.Bold)
                     Text("English · Bangla · Hijri · Ramadan · Local events · Offline access", color = Muted, fontSize = 11.sp)
