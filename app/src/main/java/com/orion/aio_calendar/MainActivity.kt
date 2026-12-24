@@ -131,6 +131,7 @@ private fun AioApp() {
     var haptics by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
     var compactCalendar by remember { mutableStateOf(prefs.getBoolean("compact_calendar", false)) }
     var showGovtHolidays by remember { mutableStateOf(prefs.getBoolean("show_govt_holidays", true)) }
+    var hijriOffset by remember { mutableIntStateOf(prefs.getInt("hijri_offset", 0).coerceIn(-2, 2)) }
     var hijriLanguage by remember { mutableStateOf(prefs.getString("hijri_language", "English") ?: "English") }
     var weekStart by remember { mutableStateOf(prefs.getString("week_start", "Sunday") ?: "Sunday") }
     var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
@@ -161,6 +162,7 @@ private fun AioApp() {
     var showWelcome by remember { mutableStateOf(!prefs.getBoolean("welcome_seen", false)) }
     var title by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var editingEventId by remember { mutableStateOf<Long?>(null) }
     var sync by remember { mutableStateOf(prefs.getString("sync", "Offline-ready") ?: "Offline-ready") }
     var prayer by remember { mutableStateOf(prefs.getString("prayer", "Refresh for prayer times") ?: "") }
     var holidays by remember { mutableStateOf(prefs.getString("holidays", "Holiday data not refreshed") ?: "") }
@@ -209,7 +211,7 @@ private fun AioApp() {
                     transitionSpec = { (fadeIn(tween(280)) + slideInHorizontally(tween(320)) { it / 9 }) togetherWith (fadeOut(tween(170)) + slideOutHorizontally(tween(220)) { -it / 12 }) },
                     label = "calendar-page") { active ->
                     when (active) {
-                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it; month = YearMonth.from(it) }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics, showGovtHolidays)
+                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it; month = YearMonth.from(it) }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics, showGovtHolidays, hijriOffset)
                         else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা")
                     }
                 }
@@ -252,15 +254,16 @@ private fun AioApp() {
         text = { Text("Four calendars. One beautiful space. English, Bangla, Hijri and Ramadan — with your personal events saved privately on this device.") },
         confirmButton = { Button(onClick = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply(); if (latestRelease != null && compareVersions(latestRelease!!.version, BuildConfig.VERSION_NAME) > 0) showUpdateDialog = true }) { Text("Let's begin") } }
     )
-    if (showAdd) AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Add event · " + selected.toString()) }, text = {
+    if (showAdd) AlertDialog(onDismissRequest = { showAdd = false }, title = { Text((if (editingEventId == null) "Add event · " else "Edit event · ") + selected.toString()) }, text = {
         Column { OutlinedTextField(title, { title = it }, label = { Text("Event title") }, singleLine = true); Spacer(Modifier.height(8.dp)); OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }) }
-    }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) { val e = AioEvent(System.currentTimeMillis(), selected.toString(), title.trim(), note.trim()); events = events + e; saveEvents(prefs, events); notifySaved(context, e.title); title = ""; note = ""; showAdd = false } }) { Text("Save") } }, dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } })
+    }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) { val id = editingEventId ?: System.currentTimeMillis(); val e = AioEvent(id, selected.toString(), title.trim(), note.trim()); events = if (editingEventId == null) events + e else events.map { if (it.id == id) e else it }; saveEvents(prefs, events); notifySaved(context, if (editingEventId == null) "Event saved: " + e.title else "Event updated: " + e.title); title = ""; note = ""; editingEventId = null; showAdd = false } }) { Text("Save") } }, dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } })
     if (showEvents) AlertDialog(onDismissRequest = { showEvents = false }, title = { Text("My events") }, text = {
         if (events.isEmpty()) Text("No saved events yet.") else LazyColumn(Modifier.heightIn(max = 360.dp)) {
             items(events.sortedBy { it.date }, key = { it.id }) { e ->
                 Row(Modifier.fillMaxWidth().clickable { selected = LocalDate.parse(e.date); month = YearMonth.from(selected); showEvents = false; page = 0 }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(e.title, fontWeight = FontWeight.SemiBold); Text(e.date, color = Muted, fontSize = 11.sp) }
-                    IconButton(onClick = { events = events.filterNot { it.id == e.id }; saveEvents(prefs, events) }) { Icon(Icons.Default.DeleteOutline, null) }
+                    Column(Modifier.weight(1f).clickable { selected = LocalDate.parse(e.date); month = YearMonth.from(selected); showEvents = false; page = 0 }) { Text(e.title, fontWeight = FontWeight.SemiBold); Text(e.date, color = Muted, fontSize = 11.sp); if (e.note.isNotBlank()) Text(e.note, color = Muted, fontSize = 10.sp, maxLines = 2) }
+                    IconButton(onClick = { selected = LocalDate.parse(e.date); title = e.title; note = e.note; editingEventId = e.id; showEvents = false; showAdd = true }) { Icon(Icons.Default.Edit, "Edit event") }
+                    IconButton(onClick = { events = events.filterNot { it.id == e.id }; saveEvents(prefs, events) }) { Icon(Icons.Default.DeleteOutline, "Delete event") }
                 }
             }
         }
@@ -292,6 +295,9 @@ private fun AioApp() {
                     }
                     Divider(color = Muted.copy(alpha = .2f))
                     Text("Hijri date language", fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("Local moon-sighting adjustment · " + (if (hijriOffset > 0) "+" else "") + hijriOffset + " day(s)", color = Muted, fontSize = 11.sp)
+                    Slider(value = hijriOffset.toFloat(), onValueChange = { hijriOffset = it.toInt() }, valueRange = -2f..2f, steps = 3, onValueChangeFinished = { prefs.edit().putInt("hijri_offset", hijriOffset).apply() })
+                    Text("This adjusts the displayed Hijri date only; official dates follow local moon sighting.", color = Muted, fontSize = 10.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("English", "বাংলা").forEach { item -> FilterChip(selected = hijriLanguage == item, onClick = { hijriLanguage = item; prefs.edit().putString("hijri_language", item).apply() }, label = { Text(item) }) } }
                     Text("Week starts on", fontWeight = FontWeight.SemiBold, color = Color.White)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Saturday", "Sunday", "Monday").forEach { item -> FilterChip(selected = weekStart == item, onClick = { weekStart = item; prefs.edit().putString("week_start", item).apply() }, label = { Text(item) }) } }
@@ -366,31 +372,31 @@ private fun AioApp() {
 }
 
 @Composable
-private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color, hijriBangla: Boolean, weekStart: String, compact: Boolean, haptics: Boolean, showGovtHolidays: Boolean) {
+private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color, hijriBangla: Boolean, weekStart: String, compact: Boolean, haptics: Boolean, showGovtHolidays: Boolean, hijriOffset: Int) {
     val bnPage = page == 1
     val hijriPage = page == 2
     val haptic = LocalHapticFeedback.current
     val holidays = if (showGovtHolidays) (bangladeshHolidays(month.year - 1) + bangladeshHolidays(month.year) + bangladeshHolidays(month.year + 1)) else emptyList()
-    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(selected); else -> hijriMonthTitle(selected, hijriBangla) }
-    val displayedStart = when { hijriPage -> LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)); bnPage -> banglaMonthStart(selected); else -> month.atDay(1) }
+    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(selected); else -> hijriMonthTitle(selected, hijriBangla, hijriOffset) }
+    val displayedStart = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)).minusDays(hijriOffset.toLong()); bnPage -> banglaMonthStart(selected); else -> month.atDay(1) }
     val displayedDays = when { hijriPage -> HijrahDate.from(selected).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt(); bnPage -> banglaMonthLength(selected); else -> month.lengthOfMonth() }
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
-            Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla, hijriOffset) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text("Gregorian · " + selected.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), color = Muted, fontSize = 11.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 if (hijriPage) {
-                    val target = HijrahDate.from(selected).minus(1, java.time.temporal.ChronoUnit.MONTHS).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)
-                    val local = LocalDate.from(target); onSelect(local); onMonth(YearMonth.from(local))
+                    val target = HijrahDate.from(selected.plusDays(hijriOffset.toLong())).minus(1, java.time.temporal.ChronoUnit.MONTHS).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)
+                    val local = LocalDate.from(target).minusDays(hijriOffset.toLong()); onSelect(local); onMonth(YearMonth.from(local))
                 } else if (bnPage) { val local = banglaMonthStart(selected).minusDays(1); onSelect(local); onMonth(YearMonth.from(local)) } else onMonth(month.minusMonths(1))
             }) { Icon(Icons.Default.ChevronLeft, null, tint = fg) }
             Text(title, Modifier.weight(1f), color = fg, textAlign = TextAlign.Center, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             IconButton(onClick = {
                 if (hijriPage) {
-                    val target = HijrahDate.from(selected).plus(1, java.time.temporal.ChronoUnit.MONTHS).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)
-                    val local = LocalDate.from(target); onSelect(local); onMonth(YearMonth.from(local))
+                    val target = HijrahDate.from(selected.plusDays(hijriOffset.toLong())).plus(1, java.time.temporal.ChronoUnit.MONTHS).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)
+                    val local = LocalDate.from(target).minusDays(hijriOffset.toLong()); onSelect(local); onMonth(YearMonth.from(local))
                 } else if (bnPage) { val local = banglaMonthStart(selected).plusDays(banglaMonthLength(selected).toLong()); onSelect(local); onMonth(YearMonth.from(local)) } else onMonth(month.plusMonths(1))
             }) { Icon(Icons.Default.ChevronRight, null, tint = fg) }
             TextButton(onClick = { onMonth(YearMonth.now()); onSelect(LocalDate.now()) }) { Text("Today") }
@@ -409,7 +415,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                     val day = week * 7 + col - first + 1
                     Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
                         if (day in 1..displayedDays) {
-                            val date = when { hijriPage -> LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())); bnPage -> displayedStart.plusDays((day - 1).toLong()); else -> month.atDay(day) }
+                            val date = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())).minusDays(hijriOffset.toLong()); bnPage -> displayedStart.plusDays((day - 1).toLong()); else -> month.atDay(day) }
                             val chosen = selected == date
                             val marked = events.any { it.date == date.toString() }
                             val holiday = holidays.firstOrNull { it.date == date }
@@ -425,7 +431,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DateTile("BANGLA DATE", banglaDate(selected), card, fg, Modifier.weight(1f))
-            DateTile("HIJRI DATE", hijriDate(selected, hijriBangla), card, fg, Modifier.weight(1f))
+            DateTile("HIJRI DATE", hijriDate(selected, hijriBangla, hijriOffset), card, fg, Modifier.weight(1f))
         }
         holidays.filter { it.date == selected }.takeIf { it.isNotEmpty() }?.let { dayHolidays ->
             GlassCard(card, page) {
@@ -526,8 +532,8 @@ private fun banglaMonthTitle(date: LocalDate): String {
     val (index, _, year) = banglaMonthInfo(date)
     return banglaMonthNames[index] + " " + bn(year)
 }
-private fun hijriDate(date: LocalDate, bangla: Boolean = false): String = try {
-    val h = HijrahDate.from(date)
+private fun hijriDate(date: LocalDate, bangla: Boolean = false, adjustment: Int = 0): String = try {
+    val h = HijrahDate.from(date.plusDays(adjustment.toLong()))
     val day = h.get(java.time.temporal.ChronoField.DAY_OF_MONTH)
     val month = h.get(java.time.temporal.ChronoField.MONTH_OF_YEAR)
     val year = h.get(java.time.temporal.ChronoField.YEAR)
@@ -535,8 +541,8 @@ private fun hijriDate(date: LocalDate, bangla: Boolean = false): String = try {
     val bnNames = listOf("মুহররম","সফর","রবিউল আউয়াল","রবিউস সানি","জমাদিউল আউয়াল","জমাদিউস সানি","রজব","শাবান","রমজান","শাওয়াল","জিলকদ","জিলহজ")
     if (bangla) bn(day) + " " + bnNames[month - 1] + " " + bn(year) + " হিজরি" else "$day ${en[month - 1]} $year AH"
 } catch (_: Exception) { "Hijri date unavailable" }
-private fun hijriMonthTitle(date: LocalDate, bangla: Boolean = false): String = try {
-    val h = HijrahDate.from(date)
+private fun hijriMonthTitle(date: LocalDate, bangla: Boolean = false, adjustment: Int = 0): String = try {
+    val h = HijrahDate.from(date.plusDays(adjustment.toLong()))
     val month = h.get(java.time.temporal.ChronoField.MONTH_OF_YEAR)
     val year = h.get(java.time.temporal.ChronoField.YEAR)
     val en = listOf("Muharram","Safar","Rabi al-Awwal","Rabi al-Thani","Jumada al-Ula","Jumada al-Akhirah","Rajab","Sha'ban","Ramadan","Shawwal","Dhu al-Qadah","Dhu al-Hijjah")
