@@ -84,6 +84,9 @@ class MainActivity : ComponentActivity() {
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            val prefs = getSharedPreferences("aio_local", Context.MODE_PRIVATE)
+            if (id != prefs.getLong("update_download_id", -1L)) return
+            prefs.edit().remove("update_download_id").apply()
             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val uri = manager.getUriForDownloadedFile(id) ?: return
             val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
@@ -163,7 +166,7 @@ private fun AioApp() {
             latestRelease = release
             if (release != null && compareVersions(release.version, BuildConfig.VERSION_NAME) > 0) {
                 updateStatus = "A new version is ready to install."
-                showUpdateDialog = true
+                if (!showWelcome) showUpdateDialog = true
             } else if (release != null) updateStatus = "You are using the latest version."
             else updateStatus = "Could not reach the public update feed. Check your internet connection."
         }
@@ -194,7 +197,7 @@ private fun AioApp() {
                     transitionSpec = { (fadeIn(tween(280)) + slideInHorizontally(tween(320)) { it / 9 }) togetherWith (fadeOut(tween(170)) + slideOutHorizontally(tween(220)) { -it / 12 }) },
                     label = "calendar-page") { active ->
                     when (active) {
-                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics)
+                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it; month = YearMonth.from(it) }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics)
                         else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা")
                     }
                 }
@@ -217,11 +220,11 @@ private fun AioApp() {
         dismissButton = { TextButton(onClick = { showUpdateDialog = false }) { Text("Later") } }
     )
     if (showWelcome) AlertDialog(
-        onDismissRequest = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply() },
+        onDismissRequest = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply(); if (latestRelease != null && compareVersions(latestRelease!!.version, BuildConfig.VERSION_NAME) > 0) showUpdateDialog = true },
         icon = { Icon(Icons.Default.CalendarMonth, null, tint = Mint, modifier = Modifier.size(38.dp)) },
         title = { Text("Welcome to AIO Calendar", fontWeight = FontWeight.Black) },
         text = { Text("Four calendars. One beautiful space. English, Bangla, Hijri and Ramadan — with your personal events saved privately on this device.") },
-        confirmButton = { Button(onClick = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply() }) { Text("Let's begin") } }
+        confirmButton = { Button(onClick = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply(); if (latestRelease != null && compareVersions(latestRelease!!.version, BuildConfig.VERSION_NAME) > 0) showUpdateDialog = true }) { Text("Let's begin") } }
     )
     if (showAdd) AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Add event · " + selected.toString()) }, text = {
         Column { OutlinedTextField(title, { title = it }, label = { Text("Event title") }, singleLine = true); Spacer(Modifier.height(8.dp)); OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }) }
@@ -522,9 +525,10 @@ private fun startApkDownload(context: Context, url: String) {
             .setDescription("Downloading update APK")
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "AIO-CALENDAR-update.apk")
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "AIO-CALENDAR-update-" + System.currentTimeMillis() + ".apk")
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        manager.enqueue(request)
+        val downloadId = manager.enqueue(request)
+        context.getSharedPreferences("aio_local", Context.MODE_PRIVATE).edit().putLong("update_download_id", downloadId).apply()
         android.widget.Toast.makeText(context, "Downloading update. The installer will open when download completes.", android.widget.Toast.LENGTH_LONG).show()
     } catch (_: Exception) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
