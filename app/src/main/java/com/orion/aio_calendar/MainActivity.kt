@@ -517,7 +517,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
     val holidays = if (showGovtHolidays) (bangladeshHolidays(month.year - 1) + bangladeshHolidays(month.year) + bangladeshHolidays(month.year + 1)) else emptyList()
     val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(selected); else -> hijriMonthTitle(selected, hijriBangla, hijriOffset) }
     val displayedStart = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)).minusDays(hijriOffset.toLong()); bnPage -> banglaMonthStart(selected); else -> month.atDay(1) }
-    val displayedDays = when { hijriPage -> HijrahDate.from(selected).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt(); bnPage -> banglaMonthLength(selected); else -> month.lengthOfMonth() }
+    val displayedDays = when { hijriPage -> HijrahDate.from(selected.plusDays(hijriOffset.toLong())).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt(); bnPage -> banglaMonthLength(selected); else -> month.lengthOfMonth() }
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
             Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla, hijriOffset) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -647,13 +647,13 @@ private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolea
 
 @Composable
 private fun SettingsSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0x1618AFA0)).border(1.dp, Mint.copy(alpha = .18f), RoundedCornerShape(19.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0x121D2926)).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(19.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = Mint, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(title, fontWeight = FontWeight.Bold, color = Mint) }
         content()
     }
 }
 @Composable private fun GlassCard(color: Color, page: Int, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(color).border(1.dp, Color.White.copy(alpha = .17f), RoundedCornerShape(24.dp)).padding(15.dp).animateContentSize(), content = content)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(color.copy(alpha = .98f), color))).border(1.dp, Color.White.copy(alpha = .15f), RoundedCornerShape(24.dp)).padding(16.dp).animateContentSize(), content = content)
 }
 @Composable private fun DateTile(label: String, value: String, color: Color, fg: Color, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(17.dp)).background(color).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(17.dp)).padding(10.dp)) { Text(label, color = Muted, fontSize = 9.sp); Text(value, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
