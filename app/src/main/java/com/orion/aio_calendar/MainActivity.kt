@@ -110,6 +110,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 private data class AioEvent(val id: Long, val date: String, val title: String, val note: String)
+private data class BangladeshHoliday(val date: LocalDate, val title: String, val kind: String)
+private fun bangladeshHolidays(year: Int): List<BangladeshHoliday> {
+ val rows = when (year) {
+  2026 -> listOf("2026-02-04|Shab-e-Barat|Executive", "2026-02-21|Shaheed Day & International Mother Language Day|General", "2026-03-17|Shab-e-Qadr|Executive", "2026-03-18|Additional public holiday|Executive", "2026-03-19|Eid-ul-Fitr holiday|Executive", "2026-03-20|Jumatul Bida|General", "2026-03-21|Eid-ul-Fitr|General", "2026-03-22|Eid-ul-Fitr holiday|Executive", "2026-03-23|Eid-ul-Fitr holiday|Executive", "2026-03-26|Independence & National Day|General", "2026-04-14|Bangla New Year|Executive", "2026-05-01|May Day & Buddha Purnima|General", "2026-05-26|Eid-ul-Azha holiday|Executive", "2026-05-27|Eid-ul-Azha holiday|Executive", "2026-05-28|Eid-ul-Azha|General", "2026-05-29|Eid-ul-Azha holiday|Executive", "2026-05-30|Eid-ul-Azha holiday|Executive", "2026-05-31|Eid-ul-Azha holiday|Executive", "2026-06-26|Ashura|Executive", "2026-08-05|July Mass Uprising Day|General", "2026-08-26|Eid-e-Miladunnabi|General", "2026-09-04|Janmashtami|General", "2026-10-20|Maha Nabami|Executive", "2026-10-21|Bijoya Dashami|General", "2026-10-22|Durga Puja additional holiday|Executive", "2026-11-07|National Revolution & Solidarity Day|General", "2026-12-16|Victory Day|General", "2026-12-25|Christmas Day|General")
+  2027 -> listOf("2027-01-24|Shab-e-Barat|Executive", "2027-02-21|Shaheed Day & International Mother Language Day|General", "2027-03-07|Shab-e-Qadr|Executive", "2027-03-08|Eid-ul-Fitr holiday|Executive", "2027-03-09|Eid-ul-Fitr holiday|Executive", "2027-03-10|Shab-e-Qadr|General", "2027-03-11|Eid-ul-Fitr holiday|Executive", "2027-03-12|Eid-ul-Fitr holiday|Executive", "2027-03-26|Independence & National Day|General", "2027-04-14|Bangla New Year|Executive", "2027-05-01|May Day|General", "2027-05-15|Eid-ul-Azha holiday|Executive", "2027-05-16|Eid-ul-Azha holiday|Executive", "2027-05-17|Eid-ul-Azha|General", "2027-05-18|Eid-ul-Azha holiday|Executive", "2027-05-19|Eid-ul-Azha holiday|Executive", "2027-05-20|Buddha Purnima|General", "2027-05-21|Eid-ul-Azha holiday|Executive", "2027-06-16|Ashura|Executive", "2027-08-05|July Mass Uprising Day|General", "2027-08-15|Eid-e-Miladunnabi|General", "2027-08-25|Janmashtami|General", "2027-10-09|Maha Nabami|Executive", "2027-10-10|Bijoya Dashami|General", "2027-11-07|National Revolution & Solidarity Day|General", "2027-12-16|Victory Day|General", "2027-12-25|Christmas Day|General")
+  else -> emptyList()
+ }
+ return rows.mapNotNull { row -> val p = row.split("|"); runCatching { BangladeshHoliday(LocalDate.parse(p[0]), p[1], p[2]) }.getOrNull() }
+}
 
 @Composable
 private fun AioApp() {
@@ -121,6 +130,7 @@ private fun AioApp() {
     var autoUpdate by remember { mutableStateOf(prefs.getBoolean("auto_update", true)) }
     var haptics by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
     var compactCalendar by remember { mutableStateOf(prefs.getBoolean("compact_calendar", false)) }
+    var showGovtHolidays by remember { mutableStateOf(prefs.getBoolean("show_govt_holidays", true)) }
     var hijriLanguage by remember { mutableStateOf(prefs.getString("hijri_language", "English") ?: "English") }
     var weekStart by remember { mutableStateOf(prefs.getString("week_start", "Sunday") ?: "Sunday") }
     var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
@@ -197,7 +207,7 @@ private fun AioApp() {
                     transitionSpec = { (fadeIn(tween(280)) + slideInHorizontally(tween(320)) { it / 9 }) togetherWith (fadeOut(tween(170)) + slideOutHorizontally(tween(220)) { -it / 12 }) },
                     label = "calendar-page") { active ->
                     when (active) {
-                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it; month = YearMonth.from(it) }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics)
+                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it; month = YearMonth.from(it) }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics, showGovtHolidays)
                         else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা")
                     }
                 }
@@ -316,10 +326,11 @@ private fun AioApp() {
 }
 
 @Composable
-private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color, hijriBangla: Boolean, weekStart: String, compact: Boolean, haptics: Boolean) {
+private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color, hijriBangla: Boolean, weekStart: String, compact: Boolean, haptics: Boolean, showGovtHolidays: Boolean) {
     val bnPage = page == 1
     val hijriPage = page == 2
     val haptic = LocalHapticFeedback.current
+    val holidays = if (showGovtHolidays) bangladeshHolidays(month.year) else emptyList()
     val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(selected, hijriBangla) }
     val displayedHijriStart = if (hijriPage) LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, 1)) else month.atDay(1)
     val displayedDays = if (hijriPage) HijrahDate.from(selected).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt() else month.lengthOfMonth()
@@ -361,10 +372,11 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                             val date = if (hijriPage) LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())) else month.atDay(day)
                             val chosen = selected == date
                             val marked = events.any { it.date == date.toString() }
+                            val holiday = holidays.firstOrNull { it.date == date }
                             val dayScale by animateFloatAsState(if (chosen) 1.07f else 1f, spring(dampingRatio = .52f, stiffness = 430f), label = "selected-day-scale")
                             Column(Modifier.fillMaxSize().scale(dayScale).clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(date) }.padding(vertical = if (compact) 4.dp else 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Text(when { bnPage -> banglaDay(date); hijriPage -> HijrahDate.from(date).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString(); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
-                                if (marked) Box(Modifier.padding(top = 2.dp).size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { if (marked) Box(Modifier.size(4.dp).background(if (chosen) Ink else Mint, CircleShape)); if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else Color(0xFFFF8A65), CircleShape)) }
                             }
                         }
                     }
@@ -374,6 +386,9 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DateTile("BANGLA DATE", banglaDate(selected), card, fg, Modifier.weight(1f))
             DateTile("HIJRI DATE", hijriDate(selected, hijriBangla), card, fg, Modifier.weight(1f))
+        }
+        holidays.firstOrNull { it.date == selected }?.let { holiday ->
+            GlassCard(card, page) { Text("Bangladesh government holiday", color = Color(0xFFFFA27D), fontWeight = FontWeight.Bold); Text(holiday.title + " · " + holiday.kind, color = fg, fontSize = 12.sp) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text("Events on selected date", color = fg, fontWeight = FontWeight.Bold); Text(events.count { it.date == selected.toString() }.toString() + " saved", color = Muted, fontSize = 11.sp) }
