@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.orion.aio_calendar"
     compileSdk = 35
-    defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 6; versionName = "1.4.0" }
+    defaultConfig { applicationId = "com.orion.aio_calendar"; minSdk = 26; targetSdk = 35; versionCode = 7; versionName = "1.5.0" }
     buildTypes {
         release {
             isMinifyEnabled = false
