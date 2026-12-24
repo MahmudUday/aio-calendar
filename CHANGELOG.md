@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 — Cross-calendar clarity & refined premium interface
+- English calendar cells now show Bangla and Hijri day numbers beneath the Gregorian date.
+- Bangla calendar cells now show Gregorian and Hijri day numbers beneath the Bangla date.
+- Hijri calendar cells now show Gregorian and Bangla day numbers beneath the Hijri date; Hijri adjustment remains isolated to Hijri values.
+- Selected-date summary now presents both companion calendar dates for the active calendar.
+- Added distinct Dark mode and Light mode buttons with a clear active state and immediate saved preference.
+- Refined calendar tiles and settings surfaces with restrained depth, softer elevation and improved spacing while retaining the graphite, silver and lavender visual identity.
+- Preserved local events, reminders, backup/restore, prayer tools, Ramadan information and the in-app GitHub updater.
+
 ## 1.6.0 — Premium graphite calendar redesign
 - Replaced the green/sage visual identity with a refined graphite, silver and soft-lavender palette across dark and light themes.
 - Redesigned the English, Bangla and Hijri calendar date cells with rounded glass tiles, layered date labels, clear today/selected states and more readable event/holiday markers.
