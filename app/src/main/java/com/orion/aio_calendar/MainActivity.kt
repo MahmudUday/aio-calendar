@@ -627,8 +627,8 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                             ) {
                                 Text(dayNumber, color = if (chosen) MaterialTheme.colorScheme.onPrimary else fg, fontWeight = if (chosen || today) FontWeight.ExtraBold else FontWeight.Medium, fontSize = 14.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (marked) Box(Modifier.size(4.dp).background(if (chosen) Ink else MaterialTheme.colorScheme.primary, CircleShape))
-                                    if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else MaterialTheme.colorScheme.tertiary, CircleShape))
+                                    if (marked) Box(Modifier.size(4.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary, CircleShape))
+                                    if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.tertiary, CircleShape))
                                 }
                             }
                         }
