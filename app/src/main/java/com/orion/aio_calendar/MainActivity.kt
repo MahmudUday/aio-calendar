@@ -573,7 +573,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
             for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
                 for (col in 0..6) {
                     val day = week * 7 + col - first + 1
-                    Box(Modifier.weight(1f).aspectRatio(if (compact) .86f else .76f).padding(2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
                         if (day in 1..displayedDays) {
                             val date = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())).minusDays(hijriOffset.toLong()); bnPage -> displayedStart.plusDays((day - 1).toLong()); else -> month.atDay(day) }
                             val chosen = selected == date
