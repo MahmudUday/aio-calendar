@@ -580,7 +580,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                             val marked = events.any { it.date == date.toString() }
                             val holiday = holidays.firstOrNull { it.date == date }
                             val dayScale by animateFloatAsState(if (chosen) 1.035f else 1f, spring(dampingRatio = .62f, stiffness = 520f), label = "selected-day-scale")
-                            val dayNumber = when { bnPage -> banglaDay(date); hijriPage -> HijrahDate.from(date.plusDays(hijriOffset.toLong())).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString(); else -> day.toString() }
+                            val dayNumber = when { bnPage -> banglaDay(date); hijriPage -> hijriDayNumber(date, hijriOffset, hijriBangla); else -> day.toString() }
                             val secondaryLines = when {
                                 bnPage -> listOf("E " + date.dayOfMonth, "H " + hijriDayNumber(date, hijriOffset, hijriBangla))
                                 hijriPage -> listOf("E " + date.dayOfMonth, "B " + banglaDay(date))
