@@ -1,15 +1,24 @@
 package com.orion.aio_calendar
 
 import android.Manifest
+import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +34,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -48,12 +58,11 @@ import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Ink = Color(0xFF090C12)
-private val Panel = Color(0xCC1A2230)
-private val Silver = Color(0xFFE7EDF5)
-private val Mint = Color(0xFF8BE7D1)
-private val Violet = Color(0xFFB9A5FF)
-private val Muted = Color(0xFF929EAE)
+private val Ink = Color(0xFF080B12)
+private val Mint = Color(0xFF91E8D3)
+private val Violet = Color(0xFFB8A5FF)
+private val Muted = Color(0xFF98A5B6)
+private const val RELEASE_API = "https://api.github.com/repos/MahmudUday/aio-calendar/releases/latest"
 
 class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -72,134 +81,209 @@ private fun AioApp() {
     val prefs = remember { context.getSharedPreferences("aio_local", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
-    var bangla by remember { mutableStateOf(prefs.getBoolean("bn", false)) }
+    var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
     var events by remember { mutableStateOf(loadEvents(prefs)) }
     var page by remember { mutableIntStateOf(0) }
     var showAdd by remember { mutableStateOf(false) }
+    var showEvents by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showWelcome by remember { mutableStateOf(!prefs.getBoolean("welcome_seen", false)) }
     var title by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var sync by remember { mutableStateOf(prefs.getString("sync", "Offline-ready") ?: "Offline-ready") }
     var prayer by remember { mutableStateOf(prefs.getString("prayer", "Refresh for prayer times") ?: "") }
     var holidays by remember { mutableStateOf(prefs.getString("holidays", "Holiday data not refreshed") ?: "") }
-    LaunchedEffect(Unit) { if (sync == "Offline-ready") { val data = refreshOnline(); prayer = data.first; holidays = data.second; sync = "Updated · cached for offline"; prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply() } }
-    val fg = if (dark) Silver else Color(0xFF202A38)
-    val card = if (dark) Panel else Color(0xDFFFFFFF)
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF182638), Ink, Color(0xFF171321)) else listOf(Color(0xFFE5F0F1), Color(0xFFF8F9FC), Color(0xFFEDEBFA))))) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 17.dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("AIO", color = fg, fontSize = 29.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp); Text("ALL IN ONE CALENDAR", color = Muted, fontSize = 9.sp, letterSpacing = 2.sp) }
-                    IconButton(onClick = { dark = !dark; prefs.edit().putBoolean("dark", dark).apply() }) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, null, tint = fg) }
-                    TextButton(onClick = { bangla = !bangla; prefs.edit().putBoolean("bn", bangla).apply() }) { Text(if (bangla) "EN" else "বাং", color = fg) }
-                    IconButton(onClick = { scope.launch { sync = "Refreshing…"; val data = refreshOnline(); prayer = data.first; holidays = data.second; sync = "Updated · cached for offline"; prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply() } }) { Icon(Icons.Default.Sync, null, tint = Mint) }
+    var updateStatus by remember { mutableStateOf("Tap Check for updates to look for a new release.") }
+    var latestVersion by remember { mutableStateOf<String?>(null) }
+    var downloadUrl by remember { mutableStateOf<String?>(null) }
+    var updateBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (sync == "Offline-ready") {
+            val data = refreshOnline()
+            prayer = data.first; holidays = data.second
+            sync = "Updated · cached for offline"
+            prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply()
+        }
+    }
+    val fg = if (dark) Color(0xFFF0F4FA) else Color(0xFF202A38)
+    val card = if (dark) Color(0xCC182333) else Color(0xDFFFFFFF)
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF182333)) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF1A2B40), Ink, Color(0xFF171321)) else listOf(Color(0xFFE5F0F1), Color(0xFFF8F9FC), Color(0xFFEDEBFA))))) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 17.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("AIO CALENDAR", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                        Text(listOf("ENGLISH CALENDAR", "বাংলা ক্যালেন্ডার", "التقويم الهجري", "RAMADAN & ISLAMIC").getOrElse(page) { "CALENDAR" }, color = Muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                    }
+                    IconButton(onClick = { showEvents = true }) { Icon(Icons.Default.EventNote, "Events", tint = fg) }
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings", tint = fg) }
                 }
-                when (page) {
-                    0 -> {
-                        GlassCard(card, dark) {
-                            Text(if (bangla) banglaDate(selected) else selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)), color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(hijriDate(selected), color = Muted, fontSize = 12.sp)
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.Default.ChevronLeft, null, tint = fg) }
-                            Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)), Modifier.weight(1f), color = fg, textAlign = TextAlign.Center, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.Default.ChevronRight, null, tint = fg) }
-                            TextButton(onClick = { month = YearMonth.now(); selected = LocalDate.now() }) { Text("Today") }
-                        }
-                        GlassCard(card, dark) {
-                            Row(Modifier.fillMaxWidth()) { listOf("S","M","T","W","T","F","S").forEach { Text(it, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center, fontSize = 11.sp) } }
-                            Spacer(Modifier.height(6.dp))
-                            val first = month.atDay(1).dayOfWeek.value % 7
-                            val total = ((first + month.lengthOfMonth() + 6) / 7) * 7
-                            for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
-                                for (col in 0..6) {
-                                    val day = week * 7 + col - first + 1
-                                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
-                                        if (day in 1..month.lengthOfMonth()) {
-                                            val date = month.atDay(day); val chosen = selected == date
-                                            val marked = events.any { it.date == date.toString() }
-                                            Column(Modifier.fillMaxSize().clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { selected = date }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                                Text(if (bangla) bn(day) else day.toString(), color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
-                                                if (marked) Box(Modifier.padding(top = 2.dp).size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(9.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            DateTile("বাংলা তারিখ", banglaDate(selected), card, fg, Modifier.weight(1f))
-                            DateTile("HIJRI DATE", hijriDate(selected), card, fg, Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (bangla) "দিনের ইভেন্ট" else "Events & reminders", color = fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            FilledTonalButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, null); Text(" Add") }
-                        }
-                        val daily = events.filter { it.date == selected.toString() }
-                        if (daily.isEmpty()) Text("Nothing planned. Add an event for this date.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
-                        else LazyColumn(Modifier.heightIn(max = 145.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(daily, key = { it.id }) { e ->
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(card).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.width(4.dp).height(32.dp).clip(CircleShape).background(Mint)); Spacer(Modifier.width(9.dp))
-                                    Column(Modifier.weight(1f)) { Text(e.title, color = fg, fontWeight = FontWeight.SemiBold); if (e.note.isNotBlank()) Text(e.note, color = Muted, fontSize = 11.sp) }
-                                    IconButton(onClick = { events = events.filterNot { it.id == e.id }; saveEvents(prefs, events) }) { Icon(Icons.Default.DeleteOutline, null, tint = Muted) }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        GlassCard(card, dark) { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.CloudDone, null, tint = Mint); Spacer(Modifier.width(8.dp)); Column { Text("Calendar data", color = fg, fontWeight = FontWeight.SemiBold, fontSize = 12.sp); Text(sync, color = Muted, fontSize = 10.sp) } } }
-                    }
-                    1 -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Ramadan & Islamic calendar", color = fg, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        GlassCard(card, dark) { Text("Selected Hijri date", color = Muted); Text(hijriDate(selected), color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text("Ramadan is Hijri month 9. Dates can vary by local moon sighting.", color = Muted, fontSize = 12.sp) }
-                        GlassCard(card, dark) { Text("Prayer times · Chattogram", color = fg, fontWeight = FontWeight.Bold); Text(prayer, color = fg, fontSize = 13.sp); Text("Verify Sehri and Iftar with the trusted local timetable.", color = Muted, fontSize = 11.sp) }
-                        GlassCard(card, dark) { Text("Bangladesh holidays", color = fg, fontWeight = FontWeight.Bold); Text(holidays, color = Muted, fontSize = 12.sp) }
-                    }
-                    2 -> Column {
-                        Text("My events", color = fg, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("Saved only on this phone. Available offline.", color = Muted, fontSize = 12.sp)
-                        Spacer(Modifier.height(10.dp))
-                        LazyColumn { items(events.sortedBy { it.date }, key = { it.id }) { e ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(card).clickable { selected = LocalDate.parse(e.date); month = YearMonth.from(selected); page = 0 }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) { Text(e.title, color = fg, fontWeight = FontWeight.SemiBold); Text(e.date, color = Muted, fontSize = 11.sp) }
-                                Icon(Icons.Default.ChevronRight, null, tint = Muted)
-                            }
-                        } }
-                    }
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Settings", color = fg, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        GlassCard(card, dark) { Row(verticalAlignment = Alignment.CenterVertically) { Text("Dark appearance", Modifier.weight(1f), color = fg); Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) } }
-                        GlassCard(card, dark) { Row(verticalAlignment = Alignment.CenterVertically) { Text("বাংলা labels", Modifier.weight(1f), color = fg); Switch(bangla, { bangla = it; prefs.edit().putBoolean("bn", it).apply() }) } }
-                        GlassCard(card, dark) { Text("AIO CALENDAR · v1.0.0", color = fg, fontWeight = FontWeight.Bold); Text("English · Bangla · Hijri · Ramadan · Events · Offline access", color = Muted, fontSize = 12.sp); Text("No account. Personal events are not uploaded.", color = Muted, fontSize = 12.sp) }
-                        GlassCard(card, dark) { Text("Data refresh", color = fg, fontWeight = FontWeight.Bold); Text(sync, color = Muted, fontSize = 11.sp); Text(holidays, color = Muted, fontSize = 11.sp) }
+                AnimatedContent(targetState = page, label = "calendar-page") { active ->
+                    when (active) {
+                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it }, events, card, fg)
+                        else -> RamadanPage(card, fg, prayer, holidays, selected)
                     }
                 }
                 Spacer(Modifier.weight(1f, fill = false))
-                NavigationBar(containerColor = card, tonalElevation = 0.dp) {
-                    NavigationBarItem(selected = page == 0, onClick = { page = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("Calendar") })
-                    NavigationBarItem(selected = page == 1, onClick = { page = 1 }, icon = { Icon(Icons.Default.NightsStay, null) }, label = { Text("Ramadan") })
-                    NavigationBarItem(selected = page == 2, onClick = { page = 2 }, icon = { Icon(Icons.Default.EventNote, null) }, label = { Text("Events") })
-                    NavigationBarItem(selected = page == 3, onClick = { page = 3 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
-                }
+                FloatingCalendarNav(page, { page = it }, dark, card, fg)
+                Spacer(Modifier.height(9.dp))
             }
         }
     }
+    if (showWelcome) AlertDialog(
+        onDismissRequest = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply() },
+        icon = { Icon(Icons.Default.CalendarMonth, null, tint = Mint, modifier = Modifier.size(38.dp)) },
+        title = { Text("Welcome to AIO Calendar", fontWeight = FontWeight.Black) },
+        text = { Text("Four calendars. One beautiful space. English, Bangla, Arabic and Ramadan — with your personal events saved privately on this device.") },
+        confirmButton = { Button(onClick = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply() }) { Text("Let's begin") } }
+    )
     if (showAdd) AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("Add event · " + selected.toString()) }, text = {
         Column { OutlinedTextField(title, { title = it }, label = { Text("Event title") }, singleLine = true); Spacer(Modifier.height(8.dp)); OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }) }
     }, confirmButton = { TextButton(onClick = { if (title.isNotBlank()) { val e = AioEvent(System.currentTimeMillis(), selected.toString(), title.trim(), note.trim()); events = events + e; saveEvents(prefs, events); notifySaved(context, e.title); title = ""; note = ""; showAdd = false } }) { Text("Save") } }, dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } })
+    if (showEvents) AlertDialog(onDismissRequest = { showEvents = false }, title = { Text("My events") }, text = {
+        if (events.isEmpty()) Text("No saved events yet.") else LazyColumn(Modifier.heightIn(max = 360.dp)) {
+            items(events.sortedBy { it.date }, key = { it.id }) { e ->
+                Row(Modifier.fillMaxWidth().clickable { selected = LocalDate.parse(e.date); month = YearMonth.from(selected); showEvents = false; page = 0 }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(e.title, fontWeight = FontWeight.SemiBold); Text(e.date, color = Muted, fontSize = 11.sp) }
+                    IconButton(onClick = { events = events.filterNot { it.id == e.id }; saveEvents(prefs, events) }) { Icon(Icons.Default.DeleteOutline, null) }
+                }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; showAdd = true }) { Text("Add event") } })
+    if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Settings") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("Dark appearance", Modifier.weight(1f)); Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
+            Text("Calendar language", fontWeight = FontWeight.SemiBold)
+            listOf("English", "বাংলা", "العربية").forEach { item -> Row(Modifier.fillMaxWidth().clickable { language = item; prefs.edit().putString("language", item).apply() }, verticalAlignment = Alignment.CenterVertically) { RadioButton(language == item, { language = item; prefs.edit().putString("language", item).apply() }); Text(item) } }
+            Divider()
+            Text("App updater", fontWeight = FontWeight.Bold)
+            Text(updateStatus, color = Muted, fontSize = 12.sp)
+            if (latestVersion != null) Text("Available: " + latestVersion, color = Mint, fontWeight = FontWeight.Bold)
+            if (updateBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Button(onClick = {
+                scope.launch {
+                    updateBusy = true
+                    val result = checkLatestRelease()
+                    updateBusy = false
+                    latestVersion = result?.first
+                    downloadUrl = result?.second
+                    updateStatus = when {
+                        result == null -> "Update check unavailable. This repository is private; GitHub does not expose release metadata to the app without authentication. Open Releases while signed in, or make release metadata public to enable automatic checks."
+                        result.first == "v1.1.0" -> "You are using the latest release."
+                        else -> "A new version is available."
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth(), enabled = !updateBusy) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Check for updates") }
+            if (downloadUrl != null && latestVersion != "v1.1.0") OutlinedButton(onClick = { downloadUrl?.let { startApkDownload(context, it) } }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Text(" Download update") }
+            OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MahmudUday/aio-calendar/releases"))) }, modifier = Modifier.fillMaxWidth()) { Text("Open GitHub Releases") }
+            Divider()
+            Text("AIO CALENDAR · v1.1.0", fontWeight = FontWeight.Bold)
+            Text("English · Bangla · Arabic · Ramadan · Local events · Offline access", color = Muted, fontSize = 11.sp)
+            Text("Personal events stay on this device. No account or cloud sync.", color = Muted, fontSize = 11.sp)
+            Text("Bangla and Hijri dates are calendar estimates; verify religious dates locally.", color = Muted, fontSize = 11.sp)
+        }
+    }, confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } })
 }
 
-@Composable private fun GlassCard(color: Color, dark: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(color).border(1.dp, (if (dark) Color.White else Color(0xFF718096)).copy(alpha = .15f), RoundedCornerShape(23.dp)).padding(14.dp), content = content)
+@Composable
+private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color) {
+    val bnPage = page == 1
+    val arPage = page == 2
+    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month); else -> hijriMonthTitle(selected) }
+    Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        GlassCard(card, page) {
+            Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(if (arPage) selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ar"))) else "Selected date · " + selected.toString(), color = Muted, fontSize = 11.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onMonth(month.minusMonths(1)) }) { Icon(Icons.Default.ChevronLeft, null, tint = fg) }
+            Text(title, Modifier.weight(1f), color = fg, textAlign = TextAlign.Center, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = { onMonth(month.plusMonths(1)) }) { Icon(Icons.Default.ChevronRight, null, tint = fg) }
+            TextButton(onClick = { onMonth(YearMonth.now()); onSelect(LocalDate.now()) }) { Text("Today") }
+        }
+        GlassCard(card, page) {
+            Row(Modifier.fillMaxWidth()) {
+                (if (arPage) listOf("ح","ن","ث","ر","خ","ج","س") else if (bnPage) listOf("র","সো","ম","বু","বৃ","শু","শ") else listOf("S","M","T","W","T","F","S")).forEach { Text(it, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center, fontSize = 10.sp) }
+            }
+            Spacer(Modifier.height(6.dp))
+            val first = month.atDay(1).dayOfWeek.value % 7
+            val total = ((first + month.lengthOfMonth() + 6) / 7) * 7
+            for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
+                for (col in 0..6) {
+                    val day = week * 7 + col - first + 1
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
+                        if (day in 1..month.lengthOfMonth()) {
+                            val date = month.atDay(day); val chosen = selected == date
+                            val marked = events.any { it.date == date.toString() }
+                            Column(Modifier.fillMaxSize().clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(date) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Text(when { bnPage -> bn(day); arPage -> arabicDigits(day); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
+                                if (marked) Box(Modifier.padding(top = 2.dp).size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateTile("BANGLA DATE", banglaDate(selected), card, fg, Modifier.weight(1f))
+            DateTile("HIJRI DATE", hijriDate(selected), card, fg, Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text("Events on selected date", color = fg, fontWeight = FontWeight.Bold); Text(events.count { it.date == selected.toString() }.toString() + " saved", color = Muted, fontSize = 11.sp) }
+        }
+    }
+}
+
+@Composable
+private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlassCard(card, 3) {
+            Text("رمضان كريم", color = Mint, fontSize = 26.sp, fontWeight = FontWeight.Black)
+            Text("Ramadan & Islamic calendar", color = fg, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text("Selected Hijri date · " + hijriDate(selected), color = Muted, fontSize = 12.sp)
+            Text("Ramadan is the 9th month of the Hijri calendar. Start and end dates depend on local moon sighting.", color = fg, fontSize = 13.sp)
+        }
+        GlassCard(card, 3) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Mosque, null, tint = Mint); Spacer(Modifier.width(8.dp)); Text("Prayer times · Chattogram", color = fg, fontWeight = FontWeight.Bold) }
+            Text(prayer, color = fg, fontSize = 12.sp)
+            Text("Use your local mosque timetable for confirmed Sehri and Iftar times.", color = Muted, fontSize = 11.sp)
+        }
+        GlassCard(card, 3) {
+            Text("Bangladesh public holidays", color = fg, fontWeight = FontWeight.Bold)
+            Text(holidays, color = Muted, fontSize = 12.sp)
+        }
+        GlassCard(card, 3) {
+            Text("Offline ready", color = fg, fontWeight = FontWeight.Bold)
+            Text("Your saved personal events remain available without internet.", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolean, card: Color, fg: Color) {
+    val items = listOf(Triple("English", Icons.Default.CalendarMonth, 0), Triple("বাংলা", Icons.Default.Translate, 1), Triple("Arabic", Icons.Default.Language, 2), Triple("Ramadan", Icons.Default.NightsStay, 3))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(card).border(1.dp, Color.White.copy(alpha = if (dark) .22f else .65f), RoundedCornerShape(27.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        items.forEach { item ->
+            val active = page == item.third
+            val scale by animateFloatAsState(if (active) 1f else .94f, tween(220, easing = FastOutSlowInEasing), label = "nav-scale")
+            Column(Modifier.weight(1f).scale(scale).clip(RoundedCornerShape(20.dp)).background(if (active) Brush.linearGradient(listOf(Mint.copy(alpha = .95f), Violet.copy(alpha = .9f))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(item.third) }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(item.second, null, tint = if (active) Ink else fg, modifier = Modifier.size(19.dp))
+                Text(item.first, color = if (active) Ink else fg, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable private fun GlassCard(color: Color, page: Int, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(color).border(1.dp, Color.White.copy(alpha = .17f), RoundedCornerShape(24.dp)).padding(15.dp).animateContentSize(), content = content)
 }
 @Composable private fun DateTile(label: String, value: String, color: Color, fg: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(color).padding(10.dp)) { Text(label, color = Muted, fontSize = 10.sp); Text(value, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    Column(modifier.clip(RoundedCornerShape(17.dp)).background(color).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(17.dp)).padding(10.dp)) { Text(label, color = Muted, fontSize = 9.sp); Text(value, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 private fun bn(value: Int) = value.toString().map { "০১২৩৪৫৬৭৮৯"[it.digitToInt()] }.joinToString("")
+private fun arabicDigits(value: Int) = value.toString().map { "٠١٢٣٤٥٦٧٨٩"[it.digitToInt()] }.joinToString("")
 private fun banglaDate(date: LocalDate): String {
     val start = if (date >= LocalDate.of(date.year, 4, 14)) LocalDate.of(date.year, 4, 14) else LocalDate.of(date.year - 1, 4, 14)
     val names = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
@@ -210,10 +294,19 @@ private fun banglaDate(date: LocalDate): String {
     val year = if (date >= LocalDate.of(date.year, 4, 14)) date.year - 593 else date.year - 594
     return bn(offset + 1) + " " + names[index] + " " + bn(year)
 }
+private fun banglaMonthTitle(date: YearMonth): String {
+    val names = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
+    val start = LocalDate.of(date.year, 4, 14)
+    val offset = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(start), date).toInt()
+    return names[Math.floorMod(offset, 12)] + " " + bn(if (date.monthValue >= 4) date.year - 593 else date.year - 594)
+}
 private fun hijriDate(date: LocalDate): String = try {
     val fmt = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH).withChronology(java.time.chrono.HijrahChronology.INSTANCE)
     fmt.format(HijrahDate.from(date)) + " AH"
 } catch (_: Exception) { "Hijri date unavailable" }
+private fun hijriMonthTitle(date: LocalDate): String = try {
+    DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH).withChronology(java.time.chrono.HijrahChronology.INSTANCE).format(HijrahDate.from(date)) + " AH"
+} catch (_: Exception) { "Hijri calendar" }
 private fun loadEvents(p: android.content.SharedPreferences): List<AioEvent> = try {
     val a = JSONArray(p.getString("events", "[]"))
     (0 until a.length()).map { val o = a.getJSONObject(it); AioEvent(o.getLong("id"), o.getString("date"), o.getString("title"), o.optString("note")) }
@@ -225,8 +318,39 @@ private fun saveEvents(p: android.content.SharedPreferences, events: List<AioEve
 }
 private fun notifySaved(context: Context, title: String) {
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-    val n = NotificationCompat.Builder(context, "aio_events").setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("AIO Calendar").setContentText("Event saved: " + title).setAutoCancel(true).build()
+    val n = NotificationCompat.Builder(context, "aio_events").setSmallIcon(R.drawable.ic_calendar_mark).setContentTitle("AIO Calendar").setContentText("Event saved: " + title).setAutoCancel(true).build()
     NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
+}
+private suspend fun checkLatestRelease(): Pair<String, String>? = withContext(Dispatchers.IO) {
+    try {
+        val request = Request.Builder().url(RELEASE_API).header("Accept", "application/vnd.github+json").build()
+        OkHttpClient().newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext null
+            val json = JSONObject(response.body?.string() ?: "{}")
+            val assets = json.optJSONArray("assets") ?: JSONArray()
+            var apk: String? = null
+            for (i in 0 until assets.length()) {
+                val asset = assets.getJSONObject(i)
+                if (asset.optString("name").endsWith(".apk")) { apk = asset.optString("browser_download_url"); break }
+            }
+            if (apk.isNullOrBlank()) null else Pair(json.optString("tag_name"), apk!!)
+        }
+    } catch (_: Exception) { null }
+}
+private fun startApkDownload(context: Context, url: String) {
+    try {
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle("AIO Calendar update")
+            .setDescription("Downloading update APK")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "AIO-CALENDAR-update.apk")
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        manager.enqueue(request)
+        android.widget.Toast.makeText(context, "Download started. Open the download notification to install.", android.widget.Toast.LENGTH_LONG).show()
+    } catch (_: Exception) {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
 }
 private suspend fun refreshOnline(): Pair<String, String> = withContext(Dispatchers.IO) {
     val client = OkHttpClient()
