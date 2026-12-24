@@ -1,22 +1,15 @@
-# AIO CALENDAR v1.5.0
-
-## IMPORTANT — one-time upgrade from v1.4.0
-Android cannot install v1.5.0 over v1.4.0 because the earlier APK used a different temporary CI signing certificate.
-
-1. Open v1.4.0 → Settings → Personal event backup → Export JSON backup.
-2. Uninstall AIO Calendar v1.4.0.
-3. Install the v1.5.0 APK from this release.
-4. Open Settings → Personal event backup → Restore backup.
-
-This preserves your saved personal events. App preferences will need to be selected again. Do not uninstall v1.4.0 before exporting the JSON backup.
+# AIO CALENDAR v1.6.0
 
 ## What's new
-- Refined graphite, sage and warm-neutral design, modern typography, animated header and translucent navigation.
-- Assalamu Alaikum welcome popup on app launch.
-- Optional device location for local prayer calculations; Cumilla remains the default and fallback.
-- Ramadan 1448 (2027) daily Sehri, Fajr and Iftar schedule for Cumilla, with location-based calculated estimates when GPS is enabled.
-- More reliable updater with background download completion and SHA-256 APK verification.
-- Personal events remain local and offline.
+- New premium graphite, silver and soft-lavender design. Green/sage accents removed.
+- Redesigned English, Bangla and Hijri date tiles with refined today, selected-date, event and holiday states.
+- Large selected-date summary, cleaner month controls and more polished weekday headers.
+- Saturday is now the default first day of the week on new installs. You can still change it in Settings.
+- Updated launcher icon and more consistent glass surfaces throughout the app.
 
-## Future updates
-v1.5.0 is signed with the established cached signing identity. The release workflow restores this key before building and refuses to publish if it is missing; a daily keepalive workflow helps prevent cache expiry. Future updates can install in place while the signing cache remains available.
+## Updates from the app
+AIO Calendar checks the public GitHub release feed, downloads the latest APK, verifies its SHA-256 digest and opens Android's package installer. The v1.6.0 APK is built with the established signing identity; future releases will use the same cached key and the CI workflow refuses to publish if that key is missing. Compatible future versions can therefore update in place from inside AIO Calendar.
+
+Android requires the user to confirm APK installation. This app does not bypass Play Protect or Android's installer checks.
+
+Your personal events remain local on this device.
