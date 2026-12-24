@@ -345,7 +345,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                             val date = month.atDay(day); val chosen = selected == date
                             val marked = events.any { it.date == date.toString() }
                             Column(Modifier.fillMaxSize().clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(date) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text(when { bnPage -> banglaDay(date); arPage -> arabicDigits(HijrahDate.from(date).get(java.time.temporal.ChronoField.DAY_OF_MONTH)); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
+                                Text(when { bnPage -> banglaDay(date); hijriPage -> HijrahDate.from(date).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString(); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
                                 if (marked) Box(Modifier.padding(top = 2.dp).size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
                             }
                         }
@@ -466,6 +466,15 @@ private fun notifySaved(context: Context, title: String) {
     val n = NotificationCompat.Builder(context, "aio_events").setSmallIcon(R.drawable.ic_calendar_mark).setContentTitle("AIO Calendar").setContentText("Event saved: " + title).setAutoCancel(true).build()
     NotificationManagerCompat.from(context).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
 }
+private fun compareVersions(left: String, right: String): Int {
+    val a = left.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+    val b = right.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val diff = a.getOrElse(i) { 0 }.compareTo(b.getOrElse(i) { 0 })
+        if (diff != 0) return diff
+    }
+    return 0
+}
 private suspend fun checkLatestRelease(): AppRelease? = withContext(Dispatchers.IO) {
     try {
         val request = Request.Builder().url(RELEASE_API).header("Accept", "application/vnd.github+json").build()
@@ -487,6 +496,12 @@ private suspend fun checkLatestRelease(): AppRelease? = withContext(Dispatchers.
 }
 private fun startApkDownload(context: Context, url: String) {
     try {
+        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+            val permissionIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(permissionIntent)
+            android.widget.Toast.makeText(context, "Allow AIO Calendar to install updates, then tap Download & install again.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle("AIO Calendar update")
             .setDescription("Downloading update APK")
@@ -495,7 +510,7 @@ private fun startApkDownload(context: Context, url: String) {
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "AIO-CALENDAR-update.apk")
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         manager.enqueue(request)
-        android.widget.Toast.makeText(context, "Download started. Open the download notification to install.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(context, "Downloading update. The installer will open when download completes.", android.widget.Toast.LENGTH_LONG).show()
     } catch (_: Exception) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
