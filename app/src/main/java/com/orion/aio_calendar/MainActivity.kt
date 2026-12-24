@@ -207,9 +207,10 @@ private fun AioApp() {
     var sync by remember { mutableStateOf(prefs.getString("sync", "Offline-ready") ?: "Offline-ready") }
     var prayer by remember { mutableStateOf(prefs.getString("prayer", "Refresh for prayer times") ?: "") }
     var prayerCity by remember { mutableStateOf(prefs.getString("prayer_city", "Cumilla") ?: "Cumilla") }
-    var currentLat by remember { mutableStateOf(prefs.getString("current_lat", "")?.toDoubleOrNull()) }
-    var currentLon by remember { mutableStateOf(prefs.getString("current_lon", "")?.toDoubleOrNull()) }
-    var locationLabel by remember { mutableStateOf(if (prefs.getString("current_lat", "").orEmpty().isNotBlank()) "Current location" else "Cumilla") }
+    val hasLocationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    var currentLat by remember { mutableStateOf(if (hasLocationPermission) prefs.getString("current_lat", "")?.toDoubleOrNull() else null) }
+    var currentLon by remember { mutableStateOf(if (hasLocationPermission) prefs.getString("current_lon", "")?.toDoubleOrNull() else null) }
+    var locationLabel by remember { mutableStateOf(if (hasLocationPermission && currentLat != null && currentLon != null) "Current location" else "Cumilla") }
     var ramadanRows by remember { mutableStateOf(cumillaRamadan2027) }
     var ramadanSource by remember { mutableStateOf("Islamic Foundation Bangladesh · Cumilla district timetable") }
     var holidays by remember { mutableStateOf(prefs.getString("holidays", "Holiday data not refreshed") ?: "") }
@@ -243,12 +244,14 @@ private fun AioApp() {
         if (currentLat != null && currentLon != null) {
             val rows = loadRamadanCalendar(currentLat, currentLon, null)
             if (rows.isNotEmpty()) { ramadanRows = rows; ramadanSource = "Current location · calculated schedule estimate" }
+            else { ramadanRows = cumillaRamadan2027; ramadanSource = "Offline fallback · Cumilla district timetable" }
         } else if (prayerCity == "Cumilla") {
             ramadanRows = cumillaRamadan2027
             ramadanSource = "Islamic Foundation Bangladesh · Cumilla district timetable"
         } else {
             val rows = loadRamadanCalendar(null, null, prayerCity)
             if (rows.isNotEmpty()) { ramadanRows = rows; ramadanSource = prayerCity + " · calculated schedule estimate" }
+            else { ramadanRows = cumillaRamadan2027; ramadanSource = "No local data · Cumilla district timetable shown as fallback" }
         }
     }
     LaunchedEffect(Unit) {
@@ -394,7 +397,7 @@ private fun AioApp() {
                     Text("Official 2026–2027 general and executive dates are included. Moon-sighting dates may change.", color = Muted, fontSize = 10.sp)
                 }
                 SettingsSection("Prayer time location", Icons.Default.LocationOn) {
-                    Text("Use your device location for local prayer calculations. If permission is denied, Cumilla remains the default. Confirm religious timings with your local mosque.", color = Muted, fontSize = 10.sp)
+                    Text("Use your device location for local prayer calculations. Coordinates are sent to AlAdhan only to calculate timings. If permission is denied, Cumilla remains the default. Confirm religious timings with your local mosque.", color = Muted, fontSize = 10.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.MyLocation, null); Text(if (currentLat != null) " Refresh location" else " Use my location")
@@ -772,13 +775,14 @@ private fun startApkDownload(context: Context, url: String, sha256: String = "",
         onStarted(downloadId)
         android.widget.Toast.makeText(context, "Downloading update. The installer will open when download completes.", android.widget.Toast.LENGTH_LONG).show()
     } catch (_: Exception) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        android.widget.Toast.makeText(context, "Could not start the update download. Please retry from Settings.", android.widget.Toast.LENGTH_LONG).show()
     }
 }
 private suspend fun monitorApkDownload(context: Context, id: Long, onUpdate: (Float, String) -> Unit) = withContext(Dispatchers.IO) {
     val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     var finished = false
-    while (!finished) {
+    val deadline = System.currentTimeMillis() + 300_000L
+    while (!finished && System.currentTimeMillis() < deadline) {
         manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
             if (!cursor.moveToFirst()) { onUpdate(-1f, "Download not found."); finished = true } else {
                 val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
@@ -793,6 +797,7 @@ private suspend fun monitorApkDownload(context: Context, id: Long, onUpdate: (Fl
         }
         if (!finished) kotlinx.coroutines.delay(450)
     }
+    if (!finished) onUpdate(-1f, "Download is continuing in the background. The installer will open when it completes.")
 }
 private suspend fun refreshOnline(city: String = "Cumilla", latitude: Double? = null, longitude: Double? = null): Pair<String, String> = withContext(Dispatchers.IO) {
     val client = OkHttpClient()
@@ -860,6 +865,12 @@ class AioUpdateInstallReceiver : BroadcastReceiver() {
         }
         val uri = manager.getUriForDownloadedFile(id) ?: return
         val expected = prefs.getString("update_sha256", "").orEmpty()
+        if (expected.isBlank()) {
+            manager.remove(id)
+            prefs.edit().remove("update_download_id").remove("update_sha256").apply()
+            android.widget.Toast.makeText(context, "This release has no SHA-256 checksum. Installation was stopped for safety.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         if (expected.isNotBlank()) {
             val actual = runCatching {
                 val digest = MessageDigest.getInstance("SHA-256")
