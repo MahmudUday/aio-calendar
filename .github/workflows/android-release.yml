@@ -27,25 +27,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build unsigned release APK
+      - name: Build signed release APK
         run: gradle --no-daemon assembleRelease
-      - name: Verify APK output
+      - name: Verify signed APK output
         shell: bash
         run: |
           set -euo pipefail
-          APK_PATH="app/build/outputs/apk/release/app-release-unsigned.apk"
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK_PATH"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK_PATH"
           mkdir -p release
-          cp "$APK_PATH" "release/AIO-CALENDAR-v1.0.0-unsigned.apk"
+          cp "$APK_PATH" "release/AIO-CALENDAR-v1.0.1.apk"
           ls -lh release/
       - name: Publish or update GitHub Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
+          tag_name: v1.0.1
           target_commitish: main
-          name: AIO CALENDAR v1.0.0
-          files: release/AIO-CALENDAR-v1.0.0-unsigned.apk
+          name: AIO CALENDAR v1.0.1
+          files: release/AIO-CALENDAR-v1.0.1.apk
           fail_on_unmatched_files: true
           overwrite_files: true
           generate_release_notes: true
