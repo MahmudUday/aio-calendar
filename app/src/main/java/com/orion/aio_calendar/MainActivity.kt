@@ -23,6 +23,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -85,7 +87,7 @@ private fun AioApp() {
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
     var events by remember { mutableStateOf(loadEvents(prefs)) }
-    var page by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(when (language) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }) }
     var showAdd by remember { mutableStateOf(false) }
     var showEvents by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -120,13 +122,14 @@ private fun AioApp() {
                     IconButton(onClick = { showEvents = true }) { Icon(Icons.Default.EventNote, "Events", tint = fg) }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings", tint = fg) }
                 }
-                AnimatedContent(targetState = page, label = "calendar-page") { active ->
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedContent(targetState = page, modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), label = "calendar-page") { active ->
                     when (active) {
                         0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it }, events, card, fg)
                         else -> RamadanPage(card, fg, prayer, holidays, selected)
                     }
                 }
-                Spacer(Modifier.weight(1f, fill = false))
+                }
                 FloatingCalendarNav(page, { page = it }, dark, card, fg)
                 Spacer(Modifier.height(9.dp))
             }
@@ -155,8 +158,8 @@ private fun AioApp() {
     if (showSettings) AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Settings") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text("Dark appearance", Modifier.weight(1f)); Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
-            Text("Calendar language", fontWeight = FontWeight.SemiBold)
-            listOf("English", "বাংলা", "العربية").forEach { item -> Row(Modifier.fillMaxWidth().clickable { language = item; prefs.edit().putString("language", item).apply() }, verticalAlignment = Alignment.CenterVertically) { RadioButton(language == item, { language = item; prefs.edit().putString("language", item).apply() }); Text(item) } }
+            Text("Default calendar on launch", fontWeight = FontWeight.SemiBold)
+            listOf("English", "বাংলা", "العربية").forEach { item -> Row(Modifier.fillMaxWidth().clickable { language = item; prefs.edit().putString("language", item).apply() }, verticalAlignment = Alignment.CenterVertically) { RadioButton(language == item, { language = item; page = when (item) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }; prefs.edit().putString("language", item).apply() }); Text(item) } }
             Divider()
             Text("App updater", fontWeight = FontWeight.Bold)
             Text(updateStatus, color = Muted, fontSize = 12.sp)
@@ -191,7 +194,7 @@ private fun AioApp() {
 private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit, events: List<AioEvent>, card: Color, fg: Color) {
     val bnPage = page == 1
     val arPage = page == 2
-    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month); else -> hijriMonthTitle(selected) }
+    val title = when (page) { 0 -> month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)); 1 -> banglaMonthTitle(month.atDay(1)); else -> hijriMonthTitle(month.atDay(1)) }
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
             Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -218,7 +221,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                             val date = month.atDay(day); val chosen = selected == date
                             val marked = events.any { it.date == date.toString() }
                             Column(Modifier.fillMaxSize().clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(date) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text(when { bnPage -> bn(day); arPage -> arabicDigits(day); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
+                                Text(when { bnPage -> banglaDay(date); arPage -> arabicDigits(HijrahDate.from(date).dayOfMonth); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
                                 if (marked) Box(Modifier.padding(top = 2.dp).size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
                             }
                         }
@@ -294,11 +297,12 @@ private fun banglaDate(date: LocalDate): String {
     val year = if (date >= LocalDate.of(date.year, 4, 14)) date.year - 593 else date.year - 594
     return bn(offset + 1) + " " + names[index] + " " + bn(year)
 }
-private fun banglaMonthTitle(date: YearMonth): String {
+private fun banglaDay(date: LocalDate): String = banglaDate(date).substringBefore(" ")
+private fun banglaMonthTitle(date: LocalDate): String {
     val names = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
-    val start = LocalDate.of(date.year, 4, 14)
-    val offset = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(start), date).toInt()
-    return names[Math.floorMod(offset, 12)] + " " + bn(if (date.monthValue >= 4) date.year - 593 else date.year - 594)
+    val start = if (date >= LocalDate.of(date.year, 4, 14)) LocalDate.of(date.year, 4, 14) else LocalDate.of(date.year - 1, 4, 14)
+    val offset = java.time.temporal.ChronoUnit.MONTHS.between(YearMonth.from(start), YearMonth.from(date)).toInt()
+    return names[Math.floorMod(offset, 12)] + " " + bn(if (date >= LocalDate.of(date.year, 4, 14)) date.year - 593 else date.year - 594)
 }
 private fun hijriDate(date: LocalDate): String = try {
     val fmt = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH).withChronology(java.time.chrono.HijrahChronology.INSTANCE)
