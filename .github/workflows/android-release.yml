@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: aio-calendar-release-v1-5
+  group: aio-calendar-release-v1-6
   cancel-in-progress: true
 
 jobs:
