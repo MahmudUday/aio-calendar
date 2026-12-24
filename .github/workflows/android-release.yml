@@ -44,8 +44,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build signed release APK
-        run: gradle --no-daemon assembleRelease
+      - name: Read app version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+          test -n "$VERSION_NAME"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+      - name: Build and test signed release APK
+        run: gradle --no-daemon testDebugUnitTest assembleRelease
       - name: Verify signed APK output
         shell: bash
         run: |
@@ -55,16 +62,16 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK_PATH"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH"
           mkdir -p release
-          cp "$APK_PATH" "release/AIO-CALENDAR-v1.3.0.apk"
+          cp "$APK_PATH" "release/AIO-CALENDAR-v${VERSION_NAME}.apk"
           ls -lh release/
       - name: Publish or update GitHub Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0
+          tag_name: v${{ env.VERSION_NAME }}
           target_commitish: main
-          name: AIO CALENDAR v1.3.0
-          files: release/AIO-CALENDAR-v1.3.0.apk
+          name: AIO CALENDAR v${{ env.VERSION_NAME }}
+          files: release/AIO-CALENDAR-v${{ env.VERSION_NAME }}.apk
           fail_on_unmatched_files: true
           overwrite_files: true
           generate_release_notes: true
