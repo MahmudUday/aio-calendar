@@ -5,6 +5,9 @@ import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.provider.Settings
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.provider.Settings
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -24,10 +27,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,11 +88,29 @@ private data class AppRelease(val version: String, val tag: String, val notes: S
 
 class MainActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val uri = manager.getUriForDownloadedFile(id) ?: return
+            val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { startActivity(install) } catch (_: Exception) {
+                android.widget.Toast.makeText(context, "Open Downloads and tap the APK to install.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("aio_events", "AIO Calendar reminders", NotificationManager.IMPORTANCE_DEFAULT))
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(downloadReceiver, filter)
         setContent { AioApp() }
+    }
+    override fun onDestroy() {
+        try { unregisterReceiver(downloadReceiver) } catch (_: Exception) {}
+        super.onDestroy()
     }
 }
 private data class AioEvent(val id: Long, val date: String, val title: String, val note: String)
@@ -121,7 +148,7 @@ private fun AioApp() {
             }
         }
     }
-    var page by remember { mutableIntStateOf(when (language) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }) }
+    var page by remember { mutableIntStateOf(when (language) { "বাংলা" -> 1; "Hijri" -> 2; else -> 0 }) }
     var showAdd by remember { mutableStateOf(false) }
     var showEvents by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -162,16 +189,20 @@ private fun AioApp() {
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("AIO CALENDAR", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
-                        Text(listOf("ENGLISH CALENDAR", "বাংলা ক্যালেন্ডার", "التقويم الهجري", "RAMADAN & ISLAMIC").getOrElse(page) { "CALENDAR" }, color = Muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
+                        Text(listOf("ENGLISH CALENDAR", "বাংলা ক্যালেন্ডার", "HIJRI CALENDAR", "RAMADAN & ISLAMIC").getOrElse(page) { "CALENDAR" }, color = Muted, fontSize = 9.sp, letterSpacing = 1.8.sp)
                     }
                     IconButton(onClick = { showEvents = true }) { Icon(Icons.Default.EventNote, "Events", tint = fg) }
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings", tint = fg) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                AnimatedContent(targetState = page, modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), label = "calendar-page") { active ->
+                AnimatedContent(
+                    targetState = page,
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    transitionSpec = { (fadeIn(tween(280)) + slideInHorizontally(tween(320)) { it / 9 }) togetherWith (fadeOut(tween(170)) + slideOutHorizontally(tween(220)) { -it / 12 }) },
+                    label = "calendar-page") { active ->
                     when (active) {
-                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it }, events, card, fg)
-                        else -> RamadanPage(card, fg, prayer, holidays, selected)
+                        0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics)
+                        else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা")
                     }
                 }
                 }
@@ -192,7 +223,7 @@ private fun AioApp() {
         confirmButton = { Button(onClick = { showUpdateDialog = false; startApkDownload(context, latestRelease!!.apkUrl) }) { Icon(Icons.Default.Download, null); Text(" Download & install") } },
         dismissButton = { TextButton(onClick = { showUpdateDialog = false }) { Text("Later") } }
     )
-    if ( (showWelcome) AlertDialog(
+    if (showWelcome) AlertDialog(
         onDismissRequest = { showWelcome = false; prefs.edit().putBoolean("welcome_seen", true).apply() },
         icon = { Icon(Icons.Default.CalendarMonth, null, tint = Mint, modifier = Modifier.size(38.dp)) },
         title = { Text("Welcome to AIO Calendar", fontWeight = FontWeight.Black) },
