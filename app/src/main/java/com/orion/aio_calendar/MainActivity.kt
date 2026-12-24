@@ -2,6 +2,7 @@ package com.orion.aio_calendar
 
 import android.Manifest
 import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.location.LocationManager
 import android.provider.Settings
 import android.app.NotificationChannel
@@ -76,6 +77,25 @@ private val Ink = Color(0xFF101719)
 private val Mint = Color(0xFFB7C8BB)
 private val Violet = Color(0xFF9BAFA4)
 private val Muted = Color(0xFF9AA8A4)
+private val AioTypography = Typography().let { base ->
+    base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        displayMedium = base.displayMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        displaySmall = base.displaySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        headlineLarge = base.headlineLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        headlineMedium = base.headlineMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        headlineSmall = base.headlineSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        titleLarge = base.titleLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        titleMedium = base.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        titleSmall = base.titleSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        bodyLarge = base.bodyLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        bodyMedium = base.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        bodySmall = base.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        labelLarge = base.labelLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        labelMedium = base.labelMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+        labelSmall = base.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif)
+    )
+}
 private const val RELEASE_API = "https://api.github.com/repos/MahmudUday/aio-calendar/releases/latest"
 private data class AppRelease(val version: String, val tag: String, val notes: String, val apkUrl: String, val sha256: String)
 private data class RamadanDay(val day: Int, val date: LocalDate, val sehri: String, val fajr: String, val iftar: String)
@@ -252,7 +272,7 @@ private fun AioApp() {
     }
     val fg = if (dark) Color(0xFFF0F4FA) else Color(0xFF202A38)
     val card = if (dark) Color(0xC9212D30) else Color(0xDDFCFBF7)
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF202B2C)) else lightColorScheme(primary = Color(0xFF526F62), secondary = Color(0xFF7B8D82, surface = Color(0xFFFFFCF6))) {
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF202B2C)) else lightColorScheme(primary = Color(0xFF526F62), secondary = Color(0xFF7B8D82), surface = Color(0xFFFFFCF6)), typography = AioTypography) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF263334), Ink, Color(0xFF121A1A)) else listOf(Color(0xFFECEFE9), Color(0xFFFAF9F4), Color(0xFFE7EAE3))))) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 17.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
