@@ -1,15 +1,14 @@
-# AIO CALENDAR v1.6.0
+# AIO CALENDAR v1.7.0
 
 ## What's new
-- New premium graphite, silver and soft-lavender design. Green/sage accents removed.
-- Redesigned English, Bangla and Hijri date tiles with refined today, selected-date, event and holiday states.
-- Large selected-date summary, cleaner month controls and more polished weekday headers.
-- Saturday is now the default first day of the week on new installs. You can still change it in Settings.
-- Updated launcher icon and more consistent glass surfaces throughout the app.
+- English calendar: Gregorian date with Bangla + Hijri day numbers beneath.
+- Bangla calendar: Bangla date with English + Hijri day numbers beneath.
+- Hijri calendar: Hijri date with English + Bangla day numbers beneath.
+- Selected-date summary now shows both companion calendar dates for the active calendar.
+- Separate Dark mode and Light mode buttons in Settings, with an active-state highlight and instant theme switching.
+- Refined premium interface with softer 3D depth, elevated glass cards, cleaner spacing and a calm graphite/silver/lavender palette.
 
-## Updates from the app
-AIO Calendar checks the public GitHub release feed, downloads the latest APK, verifies its SHA-256 digest and opens Android's package installer. The v1.6.0 APK is built with the established signing identity; future releases will use the same cached key and the CI workflow refuses to publish if that key is missing. Compatible future versions can therefore update in place from inside AIO Calendar.
+## Compatibility & updates
+The public in-app updater remains enabled. It checks the GitHub release feed, downloads the APK, verifies its SHA-256 digest and hands it to Android's installer. This release is intended to retain the established v1.6.0 signing identity; CI must verify the certificate before publishing. Android still requires user confirmation.
 
-Android requires the user to confirm APK installation. This app does not bypass Play Protect or Android's installer checks.
-
-Your personal events remain local on this device.
+Your personal events remain local on this device. Existing calendar preferences and saved events are preserved.
