@@ -358,7 +358,8 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                             val date = if (hijriPage) LocalDate.from(HijrahDate.from(selected).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())) else month.atDay(day)
                             val chosen = selected == date
                             val marked = events.any { it.date == date.toString() }
-                            Column(Modifier.fillMaxSize().clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { onSelect(date) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            val dayScale by animateFloatAsState(if (chosen) 1.07f else 1f, spring(dampingRatio = .52f, stiffness = 430f), label = "selected-day-scale")
+                            Column(Modifier.fillMaxSize().scale(dayScale).clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).clickable { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(date) }.padding(vertical = if (compact) 4.dp else 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Text(when { bnPage -> banglaDay(date); hijriPage -> HijrahDate.from(date).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString(); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
                                 if (marked) Box(Modifier.padding(top = 2.dp).size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
                             }
