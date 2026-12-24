@@ -194,6 +194,7 @@ private fun AioApp() {
     var editingEventId by remember { mutableStateOf<Long?>(null) }
     var sync by remember { mutableStateOf(prefs.getString("sync", "Offline-ready") ?: "Offline-ready") }
     var prayer by remember { mutableStateOf(prefs.getString("prayer", "Refresh for prayer times") ?: "") }
+    var prayerCity by remember { mutableStateOf(prefs.getString("prayer_city", "Dhaka") ?: "Dhaka") }
     var holidays by remember { mutableStateOf(prefs.getString("holidays", "Holiday data not refreshed") ?: "") }
     var updateStatus by remember { mutableStateOf("Ready to check for a new version.") }
     var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
@@ -214,7 +215,7 @@ private fun AioApp() {
             else updateStatus = "Could not reach the public update feed. Check your internet connection."
         }
         if (sync == "Offline-ready") {
-            val data = refreshOnline()
+            val data = refreshOnline(prayerCity)
             prayer = data.first; holidays = data.second
             sync = "Updated · cached for offline"
             prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply()
@@ -241,7 +242,7 @@ private fun AioApp() {
                     label = "calendar-page") { active ->
                     when (active) {
                         0, 1, 2 -> CalendarPage(active, month, { month = it }, selected, { selected = it; month = YearMonth.from(it) }, events, card, fg, hijriLanguage == "বাংলা", weekStart, compactCalendar, haptics, showGovtHolidays, hijriOffset)
-                        else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা")
+                        else -> RamadanPage(card, fg, prayer, holidays, selected, hijriLanguage == "বাংলা", prayerCity)
                     }
                 }
                 }
@@ -334,6 +335,40 @@ private fun AioApp() {
                 SettingsSection("Bangladesh holidays", Icons.Default.Flag) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Show government holidays", color = Color.White, fontWeight = FontWeight.SemiBold); Text("Mark official holidays in every calendar", color = Muted, fontSize = 10.sp) }; Switch(showGovtHolidays, { showGovtHolidays = it; prefs.edit().putBoolean("show_govt_holidays", it).apply() }) }
                     Text("Official 2026–2027 general and executive dates are included. Moon-sighting dates may change.", color = Muted, fontSize = 10.sp)
+                }
+                SettingsSection("Prayer time location", Icons.Default.LocationOn) {
+                    Text("Choose the nearest city for calculated prayer times. Confirm Sehri and Iftar with your local mosque.", color = Muted, fontSize = 10.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Dhaka", "Savar", "Chattogram").forEach { city ->
+                            FilterChip(selected = prayerCity == city, onClick = {
+                                prayerCity = city
+                                prefs.edit().putString("prayer_city", city).apply()
+                                scope.launch {
+                                    sync = "Refreshing prayer times for " + city + "…"
+                                    val data = refreshOnline(city)
+                                    prayer = data.first; holidays = data.second
+                                    sync = "Prayer times refreshed · " + city
+                                    prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply()
+                                }
+                            }, label = { Text(city) })
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Cumilla", "Feni", "Sylhet").forEach { city ->
+                            FilterChip(selected = prayerCity == city, onClick = {
+                                prayerCity = city
+                                prefs.edit().putString("prayer_city", city).apply()
+                                scope.launch {
+                                    sync = "Refreshing prayer times for " + city + "…"
+                                    val data = refreshOnline(city)
+                                    prayer = data.first; holidays = data.second
+                                    sync = "Prayer times refreshed · " + city
+                                    prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply()
+                                }
+                            }, label = { Text(city) })
+                        }
+                    }
+                    Text(sync, color = Muted, fontSize = 10.sp)
                 }
                 SettingsSection("Notifications", Icons.Default.NotificationsActive) {
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Event notifications", color = Color.White, fontWeight = FontWeight.SemiBold); Text("Notify when you save an event", color = Muted, fontSize = 10.sp) }; Switch(notificationsEnabled, { notificationsEnabled = it; prefs.edit().putBoolean("notifications", it).apply() }) }
@@ -471,7 +506,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
 }
 
 @Composable
-private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate, hijriBangla: Boolean) {
+private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String, selected: LocalDate, hijriBangla: Boolean, prayerCity: String) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard(card, 3) {
             Text("RAMADAN MUBARAK", color = Mint, fontSize = 22.sp, fontWeight = FontWeight.Black)
@@ -480,9 +515,9 @@ private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String
             Text("Ramadan is the 9th month of the Hijri calendar. Start and end dates depend on local moon sighting.", color = fg, fontSize = 13.sp)
         }
         GlassCard(card, 3) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.NightsStay, null, tint = Mint); Spacer(Modifier.width(8.dp)); Text("Prayer times · Chattogram", color = fg, fontWeight = FontWeight.Bold) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.NightsStay, null, tint = Mint); Spacer(Modifier.width(8.dp)); Text("Prayer times · " + prayerCity, color = fg, fontWeight = FontWeight.Bold) }
             Text(prayer, color = fg, fontSize = 12.sp)
-            Text("Use your local mosque timetable for confirmed Sehri and Iftar times.", color = Muted, fontSize = 11.sp)
+            Text("Fajr is the approximate Sehri end and Maghrib is the approximate Iftar time. Confirm both with your local mosque timetable.", color = Muted, fontSize = 11.sp)
         }
         GlassCard(card, 3) {
             Text("Bangladesh public holidays", color = fg, fontWeight = FontWeight.Bold)
@@ -659,12 +694,12 @@ private suspend fun monitorApkDownload(context: Context, id: Long, onUpdate: (Fl
         if (!finished) kotlinx.coroutines.delay(450)
     }
 }
-private suspend fun refreshOnline(): Pair<String, String> = withContext(Dispatchers.IO) {
+private suspend fun refreshOnline(city: String = "Dhaka"): Pair<String, String> = withContext(Dispatchers.IO) {
     val client = OkHttpClient()
     var prayerText = "Prayer times unavailable. Refresh when online."
     var holidayText = "Bangladesh holiday data unavailable."
     try {
-        val req = Request.Builder().url("https://api.aladhan.com/v1/timingsByCity?city=Chittagong&country=Bangladesh&method=1").build()
+        val req = Request.Builder().url("https://api.aladhan.com/v1/timingsByCity?city=" + java.net.URLEncoder.encode(city, "UTF-8") + "&country=Bangladesh&method=1").build()
         client.newCall(req).execute().use { response ->
             if (response.isSuccessful) {
                 val t = JSONObject(response.body?.string() ?: "{}").getJSONObject("data").getJSONObject("timings")
