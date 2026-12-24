@@ -538,7 +538,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
                     Text(when (page) { 0 -> "Hijri · " + hijriDate(selected, hijriBangla, hijriOffset); 1 -> "Hijri · " + hijriDate(selected, hijriBangla, hijriOffset); else -> "বাংলা · " + banglaDate(selected) }, color = Muted, fontSize = 10.sp)
                 }
                 Box(Modifier.size(62.dp).shadow(12.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Mint.copy(alpha = .98f), Violet.copy(alpha = .88f)))), contentAlignment = Alignment.Center) {
-                    Text(if (page == 1) banglaDay(selected) else if (page == 2) HijrahDate.from(selected.plusDays(hijriOffset.toLong())).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString() else selected.dayOfMonth.toString(), color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text(if (page == 1) banglaDay(selected) else if (page == 2) hijriDayNumber(selected, hijriOffset, hijriBangla) else selected.dayOfMonth.toString(), color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Black)
                 }
             }
         }
@@ -572,7 +572,7 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
             for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
                 for (col in 0..6) {
                     val day = week * 7 + col - first + 1
-                    Box(Modifier.weight(1f).aspectRatio(if (compact) .96f else .76f).padding(2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).aspectRatio(if (compact) .86f else .76f).padding(2.dp), contentAlignment = Alignment.Center) {
                         if (day in 1..displayedDays) {
                             val date = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())).minusDays(hijriOffset.toLong()); bnPage -> displayedStart.plusDays((day - 1).toLong()); else -> month.atDay(day) }
                             val chosen = selected == date
