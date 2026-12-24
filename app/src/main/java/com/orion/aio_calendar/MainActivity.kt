@@ -168,6 +168,8 @@ private fun AioApp() {
     var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
     var updateBusy by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(-1f) }
+    var downloadMessage by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         if (autoUpdate) {
             updateBusy = true
@@ -226,7 +228,11 @@ private fun AioApp() {
             if (latestRelease!!.notes.isNotBlank()) Text(latestRelease!!.notes.take(700), color = Muted, fontSize = 12.sp)
             Text("Your personal events stay on this device.", color = Muted, fontSize = 11.sp)
         } },
-        confirmButton = { Button(onClick = { showUpdateDialog = false; startApkDownload(context, latestRelease!!.apkUrl) }) { Icon(Icons.Default.Download, null); Text(" Download & install") } },
+        confirmButton = { Button(onClick = { showUpdateDialog = false; startApkDownload(context, latestRelease!!.apkUrl) { id ->
+            downloadProgress = 0f
+            downloadMessage = "Preparing update download…"
+            scope.launch { monitorApkDownload(context, id) { progress, message -> downloadProgress = progress; downloadMessage = message } }
+        } }) { Icon(Icons.Default.Download, null); Text(" Download & install") } },
         dismissButton = { TextButton(onClick = { showUpdateDialog = false }) { Text("Later") } }
     )
     if (showWelcome) AlertDialog(
@@ -318,7 +324,11 @@ private fun AioApp() {
                         }
                     }, modifier = Modifier.fillMaxWidth(), enabled = !updateBusy) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Check for updates") }
                     latestRelease?.takeIf { compareVersions(it.version, BuildConfig.VERSION_NAME) > 0 }?.let { release ->
-                        OutlinedButton(onClick = { startApkDownload(context, release.apkUrl) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Text(" Download & install " + release.version) }
+                        OutlinedButton(onClick = { startApkDownload(context, release.apkUrl) { id ->
+                            downloadProgress = 0f
+                            downloadMessage = "Preparing update download…"
+                            scope.launch { monitorApkDownload(context, id) { progress, message -> downloadProgress = progress; downloadMessage = message } }
+                        } }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, null); Text(" Download & install " + release.version) }
                     }
                 }
                 SettingsSection("App credits", Icons.Default.Verified) {
@@ -543,7 +553,7 @@ private suspend fun checkLatestRelease(): AppRelease? = withContext(Dispatchers.
         }
     } catch (_: Exception) { null }
 }
-private fun startApkDownload(context: Context, url: String) {
+private fun startApkDownload(context: Context, url: String, onStarted: (Long) -> Unit = {}) {
     try {
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
             val permissionIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -560,9 +570,29 @@ private fun startApkDownload(context: Context, url: String) {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val downloadId = manager.enqueue(request)
         context.getSharedPreferences("aio_local", Context.MODE_PRIVATE).edit().putLong("update_download_id", downloadId).apply()
+        onStarted(downloadId)
         android.widget.Toast.makeText(context, "Downloading update. The installer will open when download completes.", android.widget.Toast.LENGTH_LONG).show()
     } catch (_: Exception) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}
+private suspend fun monitorApkDownload(context: Context, id: Long, onUpdate: (Float, String) -> Unit) = withContext(Dispatchers.IO) {
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    var finished = false
+    while (!finished) {
+        manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+            if (!cursor.moveToFirst()) { onUpdate(-1f, "Download not found."); finished = true } else {
+                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                val soFar = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                when (status) {
+                    DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING -> { val p = if (total > 0) soFar.toFloat() / total else 0f; onUpdate(p, if (total > 0) "Downloading update · " + (p * 100).toInt() + "%" else "Downloading update…") }
+                    DownloadManager.STATUS_SUCCESSFUL -> { onUpdate(1f, "Download complete · opening installer…"); finished = true }
+                    DownloadManager.STATUS_FAILED -> { onUpdate(-1f, "Download failed. Please try again."); finished = true }
+                }
+            }
+        }
+        if (!finished) kotlinx.coroutines.delay(450)
     }
 }
 private suspend fun refreshOnline(): Pair<String, String> = withContext(Dispatchers.IO) {
