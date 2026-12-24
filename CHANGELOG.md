@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 — Bangladesh holidays & modern experience
+- Added Bangladesh government general and executive holidays for 2026 and 2027, with markers and selected-day highlights in English, Bangla and Hijri calendars.
+- Replaced the settings popup with a dedicated full-screen settings experience and grouped modern controls.
+- Added App Credits with clickable Mahmud Uday website and GitHub links.
+- Added in-app update download progress and status tracking with Android installer hand-off.
+- Preserved offline personal events, event backup/restore and automatic release checks.
+
+
 ## 1.2.0 — Premium calendar & updater
 - Added English and Bangla Hijri date rendering (e.g. 2 Rajab 1448 AH / ২ রজব ১৪৪৮ হিজরি); removed Arabic-script calendar labels.
 - Added an automatic release check on app launch with an update-available popup and release notes.
