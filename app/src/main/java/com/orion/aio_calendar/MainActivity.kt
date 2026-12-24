@@ -85,6 +85,10 @@ private fun AioApp() {
     val scope = rememberCoroutineScope()
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications", true)) }
+    var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
+    var month by remember { mutableStateOf(YearMonth.now()) }
+    var selected by remember { mutableStateOf(LocalDate.now()) }
+    var events by remember { mutableStateOf(loadEvents(prefs)) }
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -102,10 +106,6 @@ private fun AioApp() {
             }
         }
     }
-    var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
-    var month by remember { mutableStateOf(YearMonth.now()) }
-    var selected by remember { mutableStateOf(LocalDate.now()) }
-    var events by remember { mutableStateOf(loadEvents(prefs)) }
     var page by remember { mutableIntStateOf(when (language) { "বাংলা" -> 1; "العربية" -> 2; else -> 0 }) }
     var showAdd by remember { mutableStateOf(false) }
     var showEvents by remember { mutableStateOf(false) }
