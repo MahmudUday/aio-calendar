@@ -73,10 +73,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.security.MessageDigest
 
-private val Ink = Color(0xFF101719)
-private val Mint = Color(0xFFB7C8BB)
-private val Violet = Color(0xFF9BAFA4)
-private val Muted = Color(0xFF9AA8A4)
+private val Ink = Color(0xFF090B11)
+private val Mint = Color(0xFFC8C1FF)
+private val Violet = Color(0xFF9FA9C8)
+private val Muted = Color(0xFF9AA2B4)
 private val AioTypography = Typography().let { base ->
     base.copy(
         displayLarge = base.displayLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
@@ -144,7 +144,7 @@ private fun AioApp() {
     var showGovtHolidays by remember { mutableStateOf(prefs.getBoolean("show_govt_holidays", true)) }
     var hijriOffset by remember { mutableIntStateOf(prefs.getInt("hijri_offset", 0).coerceIn(-2, 2)) }
     var hijriLanguage by remember { mutableStateOf(prefs.getString("hijri_language", "English") ?: "English") }
-    var weekStart by remember { mutableStateOf(prefs.getString("week_start", "Sunday") ?: "Sunday") }
+    var weekStart by remember { mutableStateOf(prefs.getString("week_start", "Saturday") ?: "Saturday") }
     var language by remember { mutableStateOf(prefs.getString("language", "English") ?: "English") }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
@@ -273,10 +273,10 @@ private fun AioApp() {
             prefs.edit().putString("prayer", prayer).putString("holidays", holidays).putString("sync", sync).apply()
         }
     }
-    val fg = if (dark) Color(0xFFF0F4FA) else Color(0xFF202A38)
-    val card = if (dark) Color(0xC9212D30) else Color(0xDDFCFBF7)
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF202B2C)) else lightColorScheme(primary = Color(0xFF526F62), secondary = Color(0xFF7B8D82), surface = Color(0xFFFFFCF6)), typography = AioTypography) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF263334), Ink, Color(0xFF121A1A)) else listOf(Color(0xFFECEFE9), Color(0xFFFAF9F4), Color(0xFFE7EAE3))))) {
+    val fg = if (dark) Color(0xFFF2F3FA) else Color(0xFF202331)
+    val card = if (dark) Color(0xD51B1F2A) else Color(0xEAFBFBFF)
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF1B1F2A)) else lightColorScheme(primary = Color(0xFF69638F), secondary = Color(0xFF858DAA), surface = Color(0xFFFBFBFF)), typography = AioTypography) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF202331), Ink, Color(0xFF10131B)) else listOf(Color(0xFFE9EAF2), Color(0xFFF8F8FC), Color(0xFFE6E8F0))))) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 17.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -358,9 +358,9 @@ private fun AioApp() {
             }
         }
     }, confirmButton = { TextButton(onClick = { showEvents = false }) { Text("Close") } }, dismissButton = { TextButton(onClick = { showEvents = false; editingEventId = null; title = ""; note = ""; showAdd = true }) { Text("Add event") } })
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF202B2C)) else lightColorScheme(primary = Color(0xFF526F62), secondary = Color(0xFF7B8D82), surface = Color(0xFFFFFCF6)), typography = AioTypography) {
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF1B1F2A)) else lightColorScheme(primary = Color(0xFF69638F), secondary = Color(0xFF858DAA), surface = Color(0xFFFBFBFF)), typography = AioTypography) {
     if (showSettings) {
-        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF263334), Ink, Color(0xFF121A1A)) else listOf(Color(0xFFECEFE9), Color(0xFFFAF9F4), Color(0xFFE7EAE3)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF202331), Ink, Color(0xFF10131B)) else listOf(Color(0xFFE9EAF2), Color(0xFFF8F8FC), Color(0xFFE6E8F0)))).statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("PERSONALISE YOUR SPACE", color = Mint, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
@@ -372,7 +372,7 @@ private fun AioApp() {
             Spacer(Modifier.height(12.dp))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsSection("Appearance & interaction", Icons.Default.Palette) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Dark glass theme", fontWeight = FontWeight.SemiBold, color = fg); Text("Refined graphite, sage and warm neutral accents", color = Muted, fontSize = 10.sp) }; Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Dark glass theme", fontWeight = FontWeight.SemiBold, color = fg); Text("Graphite, silver and soft lavender accents", color = Muted, fontSize = 10.sp) }; Switch(dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }) }
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Compact calendar", fontWeight = FontWeight.SemiBold, color = fg); Text("Reduce spacing in date cells", color = Muted, fontSize = 10.sp) }; Switch(compactCalendar, { compactCalendar = it; prefs.edit().putBoolean("compact_calendar", it).apply() }) }
                     Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Touch haptics", fontWeight = FontWeight.SemiBold, color = fg); Text("Subtle feedback on date selection", color = Muted, fontSize = 10.sp) }; Switch(haptics, { haptics = it; prefs.edit().putBoolean("haptics", it).apply() }) }
                 }
@@ -520,8 +520,17 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
     val displayedDays = when { hijriPage -> HijrahDate.from(selected.plusDays(hijriOffset.toLong())).range(java.time.temporal.ChronoField.DAY_OF_MONTH).maximum.toInt(); bnPage -> banglaMonthLength(selected); else -> month.lengthOfMonth() }
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         GlassCard(card, page) {
-            Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla, hijriOffset) }, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text("Gregorian · " + selected.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), color = Muted, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("SELECTED DATE", color = Muted, fontSize = 9.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                    Text(selected.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)), color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(when (page) { 0 -> selected.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)); 1 -> banglaDate(selected); else -> hijriDate(selected, hijriBangla, hijriOffset) }, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Gregorian · " + selected.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), color = Muted, fontSize = 10.sp)
+                }
+                Box(Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Mint.copy(alpha = .95f), Violet.copy(alpha = .85f)))), contentAlignment = Alignment.Center) {
+                    Text(if (page == 1) banglaDay(selected) else if (page == 2) HijrahDate.from(selected.plusDays(hijriOffset.toLong())).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString() else selected.dayOfMonth.toString(), color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                }
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
@@ -543,7 +552,9 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
             Row(Modifier.fillMaxWidth()) {
                 val baseLabels = if (bnPage) listOf("র","সো","ম","বু","বৃ","শু","শ") else listOf("S","M","T","W","T","F","S")
                 val labels = when (weekStart) { "Saturday" -> listOf(baseLabels[6]) + baseLabels.take(6); "Monday" -> baseLabels.drop(1) + baseLabels.first(); else -> baseLabels }
-                labels.forEach { Text(it, Modifier.weight(1f), color = Muted, textAlign = TextAlign.Center, fontSize = 10.sp) }
+                labels.forEachIndexed { index, label ->
+                    Text(label, Modifier.weight(1f), color = if (weekStart == "Saturday" && index == 6 || weekStart == "Sunday" && index == 5) Mint.copy(alpha = .9f) else Muted, textAlign = TextAlign.Center, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp)
+                }
             }
             Spacer(Modifier.height(6.dp))
             val first = when (weekStart) { "Saturday" -> (displayedStart.dayOfWeek.value + 1) % 7; "Monday" -> displayedStart.dayOfWeek.value - 1; else -> displayedStart.dayOfWeek.value % 7 }
@@ -551,16 +562,32 @@ private fun CalendarPage(page: Int, month: YearMonth, onMonth: (YearMonth) -> Un
             for (week in 0 until total / 7) Row(Modifier.fillMaxWidth()) {
                 for (col in 0..6) {
                     val day = week * 7 + col - first + 1
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).aspectRatio(if (compact) 1.04f else .88f).padding(2.dp), contentAlignment = Alignment.Center) {
                         if (day in 1..displayedDays) {
                             val date = when { hijriPage -> LocalDate.from(HijrahDate.from(selected.plusDays(hijriOffset.toLong())).with(java.time.temporal.ChronoField.DAY_OF_MONTH, day.toLong())).minusDays(hijriOffset.toLong()); bnPage -> displayedStart.plusDays((day - 1).toLong()); else -> month.atDay(day) }
                             val chosen = selected == date
+                            val today = date == LocalDate.now()
                             val marked = events.any { it.date == date.toString() }
                             val holiday = holidays.firstOrNull { it.date == date }
-                            val dayScale by animateFloatAsState(if (chosen) 1.07f else 1f, spring(dampingRatio = .52f, stiffness = 430f), label = "selected-day-scale")
-                            Column(Modifier.fillMaxSize().scale(dayScale).clip(CircleShape).background(if (chosen) Brush.linearGradient(listOf(Mint, Violet)) else if (date == LocalDate.now()) Brush.linearGradient(listOf(Mint.copy(alpha = .20f), Violet.copy(alpha = .16f))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))).border(if (date == LocalDate.now() && !chosen) 1.dp else 0.dp, Mint.copy(alpha = .65f), CircleShape).clickable { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(date) }.padding(vertical = if (compact) 4.dp else 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Text(when { bnPage -> banglaDay(date); hijriPage -> HijrahDate.from(date).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString(); else -> day.toString() }, color = if (chosen) Ink else fg, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium, fontSize = 14.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { if (marked) Box(Modifier.size(4.dp).background(if (chosen) Ink else Mint, CircleShape)); if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else Color(0xFFFF8A65), CircleShape)) }
+                            val dayScale by animateFloatAsState(if (chosen) 1.035f else 1f, spring(dampingRatio = .62f, stiffness = 520f), label = "selected-day-scale")
+                            val dayNumber = when { bnPage -> banglaDay(date); hijriPage -> HijrahDate.from(date.plusDays(hijriOffset.toLong())).get(java.time.temporal.ChronoField.DAY_OF_MONTH).toString(); else -> day.toString() }
+                            val secondaryNumber = when { bnPage -> date.dayOfMonth.toString(); hijriPage -> date.dayOfMonth.toString(); else -> banglaDay(date) }
+                            val tileFill = when { chosen -> Brush.linearGradient(listOf(Mint, Color(0xFFA9B4D8))); holiday != null -> Brush.linearGradient(listOf(Color(0x24FF9B91), Color(0x12FF9B91))); today -> Brush.linearGradient(listOf(Color(0x32C8C1FF), Color(0x18A9B4D8))); else -> Brush.linearGradient(listOf(Color(0x13FFFFFF), Color(0x08FFFFFF))) }
+                            Column(
+                                Modifier.fillMaxSize().scale(dayScale).clip(RoundedCornerShape(13.dp))
+                                    .background(tileFill)
+                                    .border(if (chosen || today) 1.dp else .5.dp, if (chosen) Color.White.copy(alpha = .75f) else if (today) Mint.copy(alpha = .85f) else Color.White.copy(alpha = .07f), RoundedCornerShape(13.dp))
+                                    .clickable { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(date) }
+                                    .padding(vertical = if (compact) 3.dp else 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(dayNumber, color = if (chosen) Ink else fg, fontWeight = if (chosen || today) FontWeight.ExtraBold else FontWeight.Medium, fontSize = if (compact) 13.sp else 14.sp, lineHeight = 16.sp)
+                                Text(secondaryNumber, color = if (chosen) Ink.copy(alpha = .68f) else Muted, fontSize = 8.sp, lineHeight = 10.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (marked) Box(Modifier.size(4.dp).background(if (chosen) Ink else Mint, CircleShape))
+                                    if (holiday != null) Box(Modifier.size(4.dp).background(if (chosen) Ink else Color(0xFFFF8A80), CircleShape))
+                                }
                             }
                         }
                     }
@@ -633,7 +660,7 @@ private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String
 @Composable
 private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolean, card: Color, fg: Color) {
     val items = listOf(Triple("English", Icons.Default.CalendarMonth, 0), Triple("বাংলা", Icons.Default.Translate, 1), Triple("Hijri", Icons.Default.AutoAwesome, 2), Triple("Ramadan", Icons.Default.NightsStay, 3))
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(if (dark) Color(0xB9233031) else Color(0xDDFCFBF7)).border(1.dp, Color.White.copy(alpha = if (dark) .20f else .85f), RoundedCornerShape(27.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(27.dp)).background(if (dark) Color(0xC21A1E29) else Color(0xEAFBFBFF)).border(1.dp, Color.White.copy(alpha = if (dark) .20f else .85f), RoundedCornerShape(27.dp)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         items.forEach { item ->
             val active = page == item.third
             val scale by animateFloatAsState(if (active) 1.04f else .92f, spring(dampingRatio = .48f, stiffness = 420f), label = "nav-scale")
@@ -647,7 +674,7 @@ private fun FloatingCalendarNav(page: Int, onSelect: (Int) -> Unit, dark: Boolea
 
 @Composable
 private fun SettingsSection(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0x121D2926)).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(19.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color.White.copy(alpha = .12f), RoundedCornerShape(19.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, tint = Mint, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(title, fontWeight = FontWeight.Bold, color = Mint) }
         content()
     }
