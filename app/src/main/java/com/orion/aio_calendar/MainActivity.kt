@@ -111,7 +111,7 @@ private fun AioApp() {
     val card = if (dark) Color(0xCC182333) else Color(0xDFFFFFFF)
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Mint, secondary = Violet, surface = Color(0xFF182333)) else lightColorScheme(primary = Color(0xFF267D72), secondary = Color(0xFF6856A5))) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark) listOf(Color(0xFF1A2B40), Ink, Color(0xFF171321)) else listOf(Color(0xFFE5F0F1), Color(0xFFF8F9FC), Color(0xFFEDEBFA))))) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 17.dp)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 17.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("AIO CALENDAR", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
@@ -246,7 +246,7 @@ private fun RamadanPage(card: Color, fg: Color, prayer: String, holidays: String
             Text("Ramadan is the 9th month of the Hijri calendar. Start and end dates depend on local moon sighting.", color = fg, fontSize = 13.sp)
         }
         GlassCard(card, 3) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Mosque, null, tint = Mint); Spacer(Modifier.width(8.dp)); Text("Prayer times · Chattogram", color = fg, fontWeight = FontWeight.Bold) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.NightsStay, null, tint = Mint); Spacer(Modifier.width(8.dp)); Text("Prayer times · Chattogram", color = fg, fontWeight = FontWeight.Bold) }
             Text(prayer, color = fg, fontSize = 12.sp)
             Text("Use your local mosque timetable for confirmed Sehri and Iftar times.", color = Muted, fontSize = 11.sp)
         }
