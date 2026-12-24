@@ -142,7 +142,7 @@ private fun AioApp() {
         if (uri != null) {
             try {
                 val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: "[]"
-                val array = JSONArray(raw)
+                val array = if (raw.trimStart().startsWith("{")) JSONObject(raw).optJSONArray("events") ?: JSONArray() else JSONArray(raw)
                 val restored = (0 until array.length()).map { index ->
                     val item = array.getJSONObject(index)
                     AioEvent(item.getLong("id"), item.getString("date"), item.getString("title"), item.optString("note"))
@@ -154,6 +154,35 @@ private fun AioApp() {
                 android.widget.Toast.makeText(context, "Invalid backup file", android.widget.Toast.LENGTH_LONG).show()
             }
         }
+    }
+    val jsonExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            val root = JSONObject().put("schemaVersion", 1).put("app", "AIO Calendar").put("events", JSONArray().also { array ->
+                events.forEach { array.put(JSONObject().put("id", it.id).put("date", it.date).put("title", it.title).put("note", it.note)) }
+            })
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(root.toString(2)) }
+            android.widget.Toast.makeText(context, "Backup exported", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.widget.Toast.makeText(context, "Could not export backup", android.widget.Toast.LENGTH_LONG).show() }
+    }
+    val icsExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
+        if (uri != null) runCatching {
+            fun esc(value: String) = value.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
+            val body = buildString {
+                append("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ORION//AIO Calendar//EN\r\n")
+                events.forEach { event ->
+                    val date = LocalDate.parse(event.date).format(DateTimeFormatter.BASIC_ISO_DATE)
+                    append("BEGIN:VEVENT\r\nUID:").append(event.id).append("@aio-calendar\r\n")
+                    append("DTSTAMP:").append(java.time.Instant.now().toString().replace("-", "").replace(":", "").substringBefore(".")).append("Z\r\n")
+                    append("DTSTART;VALUE=DATE:").append(date).append("\r\n")
+                    append("SUMMARY:").append(esc(event.title)).append("\r\n")
+                    if (event.note.isNotBlank()) append("DESCRIPTION:").append(esc(event.note)).append("\r\n")
+                    append("END:VEVENT\r\n")
+                }
+                append("END:VCALENDAR\r\n")
+            }
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(body) }
+            android.widget.Toast.makeText(context, "Calendar exported", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.widget.Toast.makeText(context, "Could not export calendar", android.widget.Toast.LENGTH_LONG).show() }
     }
     var page by remember { mutableIntStateOf(when (language) { "বাংলা" -> 1; "Hijri" -> 2; else -> 0 }) }
     var showAdd by remember { mutableStateOf(false) }
@@ -311,12 +340,8 @@ private fun AioApp() {
                 }
                 SettingsSection("Personal event backup", Icons.Default.FolderCopy) {
                     Text("Export a copy or restore your events from a JSON backup. Your events stay on this device unless you choose to share a backup.", color = Muted, fontSize = 11.sp)
-                    OutlinedButton(onClick = {
-                        val backup = JSONArray()
-                        events.forEach { backup.put(JSONObject().put("id", it.id).put("date", it.date).put("title", it.title).put("note", it.note)) }
-                        val share = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_TEXT, backup.toString())
-                        context.startActivity(Intent.createChooser(share, "Export AIO Calendar backup"))
-                    }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileUpload, null); Text(" Export backup") }
+                    OutlinedButton(onClick = { jsonExportPicker.launch("AIO-CALENDAR-backup.json") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileUpload, null); Text(" Export JSON backup") }
+                    OutlinedButton(onClick = { icsExportPicker.launch("AIO-CALENDAR-events.ics") }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.CalendarMonth, null); Text(" Export calendar · ICS") }
                     OutlinedButton(onClick = { backupPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.FileDownload, null); Text(" Restore backup") }
                 }
                 SettingsSection("Automatic updates", Icons.Default.SystemUpdate) {
