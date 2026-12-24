@@ -32,13 +32,13 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: aio-calendar-debug-signing-v1
-      - name: Create fallback signing key only on cache miss
+      - name: Require the established release signing key
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.android"
           if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            echo "Signing-key cache is missing. Refusing to publish with a new certificate."
+            exit 1
           fi
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
